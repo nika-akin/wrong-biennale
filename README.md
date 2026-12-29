@@ -2,7 +2,7 @@
 
 [Enter the piece](https://nika-akin.github.io/wrong-biennale/)
 
-![A soft figure of light in front of an invented mountain landscape](preview.jpg)
+![A soft figure of light in front of an invented mountain landscape](pred.jpg)
 
 Nothing here is settled until someone comes close.
 
