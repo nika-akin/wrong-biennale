@@ -11,7 +11,10 @@ export const WORLDS = [
   { start: [0, 1.4, 7.2], yaw: 0, sea: -5.4, inner: [2.6, .9, 1.4], path: [[-.5, 1, -1.4], [2.8, .8, 2], 4], visit: ['land14', 'land4', 'land2'],
     things: [['land4', [-.4, -3, -1.6], [flat + .1, 0, .5], 5.2], ['land14', [-3.8, 2.4, -8.4], [-.16, .34, .05], 3.7], ['land2', [6.2, 1, -6.2], [-.1, -.7, .12], 3.4], ['land10', [-8.4, -.2, .2], [-.3, 1.1, 0], 3.1], ['embroidery', [2.4, 3.2, -10.2], [-.15, -.2, .12], 2.1]] },
   { start: [0, 1.2, 8.2], yaw: 0, sea: -5.6, inner: [3.7, -.5, 4.2], path: [[.6, .4, 1.6], [2.6, .8, 2], 1], visit: ['cave', 'skull', 'rivers', 'veins', 'patch'],
-    things: [['cave', [0, 2.4, -3.4], [0, 0, 0], 7], ['rivers', [0, -3, -1], [flat, 0, .3], 7], ['skull', [-1.2, .9, -2.4], [.1, -.15, 0], 1.6], ['veins', [-5.4, 1.1, 1.6], [0, .75, 0], 2.1], ['eye', [-2, 3.4, -5], [0, .3, 0], 1.6], ['patch', [8.6, 1.6, -.6], [0, -1.1, .1], 1.6]] }
+    things: [['cave', [0, 2.4, -3.4], [0, 0, 0], 7], ['rivers', [0, -3, -1], [flat, 0, .3], 7], ['skull', [-1.2, .9, -2.4], [.1, -.15, 0], 1.6], ['veins', [-5.4, 1.1, 1.6], [0, .75, 0], 2.1], ['eye', [-2, 3.4, -5], [0, .3, 0], 1.6], ['patch', [8.6, 1.6, -.6], [0, -1.1, .1], 1.6]] },
+  /* the inner map: 399 pieces of the landscapes, placed by the network's last layer */
+  { start: [0, 1.6, 8.6], yaw: 0, sea: -7, inner: [3.6, -2.2, 4.6], path: [[0, 1, 0], [2, 1, 2], 0], visit: [],
+    things: [['map', [0, .6, -1.6], [0, 0, 0], 8.2]] }
 ];
 /* what runs like water: lip = where it lets go, spread = how wide the threads stand, share = how much of it runs */
 export const POUR = {

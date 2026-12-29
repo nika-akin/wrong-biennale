@@ -39,7 +39,7 @@
       await space.ready(); dip = 1; fit(); space.step({ time: walk = 20, dt: 0, keys }); space.draw(); await later(.9);
       inside = true; if (on) { fadeMusic(0); listenInside().catch(console.error) } open.classList.add('open'); canvas.style.pointerEvents = 'none'; open.style.zIndex = 1; document.body.classList.add('inside'); b.hidden = true;
       $('out').hidden = $('leave').hidden = false; await later(2); if (inside) filmOn = false;
-      hint([touch ? 'Drag to look. Tap to go there.' : 'Drag to look. Click to go there.', 'You can take the figure by the hand.', 'The small cloud is another space.'])
+      hint([touch ? 'Drag to look. Tap to go there.' : 'Drag to look. Click to go there.', 'You can take the figure by the hand.', 'From far, you see what a network sees. Come close.', 'The small cloud is another space.'])
     } catch (e) { console.error(e); open.hidden = true; dip = 0; b.disabled = false; b.textContent = 'Try again' }
   });
   $('leave').addEventListener('click', () => { inside = false; filmOn = true; dip = 0; open.classList.remove('open'); canvas.style.pointerEvents = ''; document.body.classList.remove('inside'); setTimeout(() => { if (!inside) open.style.zIndex = '' }, 1800);
@@ -94,7 +94,7 @@
       if (typeof LANDSCAPES == 'undefined') await Promise.all([load('data/landscapes.js'), load('data/astronaut.js')]);
       begin(); say(''); requestAnimationFrame(frame);
       /* quietly fetch the first space while the film runs */
-      await later(3); for (const f of ['js/space.js', ...['astronaut', 'land9', 'land8', 'land13', 'land6', 'land7', 'roots'].map(n => `data/space/${n}.js`)]) { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = f; document.head.append(l) }
+      await later(3); for (const f of ['js/space.js', 'data/space/seen.js', ...['astronaut', 'land9', 'land8', 'land13', 'land6', 'land7', 'roots'].map(n => `data/space/${n}.js`)]) { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = f; document.head.append(l) }
     } catch (e) { document.body.style.background = '#060606 url(preview.jpg) center/cover'; say('This device cannot show the moving piece. Here is a still.'); $('enter').hidden = true; console.error(e) }
   })()
 }

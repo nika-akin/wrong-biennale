@@ -11,7 +11,7 @@ float dent(vec3 p,out vec3 slope){ vec3 v=p-dentAt; v.z*=1.-flatThing; float d=l
 
 export function matter(mesh, name, half) {
   const size = mesh.scale.x, u = { dentAt: { value: new THREE.Vector3() }, dentWay: { value: new THREE.Vector3(0, 0, -1) }, dentDeep: { value: 0 }, dentWide: { value: REACH / size }, ringAge: { value: 9 }, ringDeep: { value: 0 }, flatThing: { value: 0 } };
-  const cave = name == 'cave', round = cave || ['skull', 'cell', 'eye', 'roots', 'veins'].includes(name), P = mesh.geometry.attributes.position.array, N = 24; u.flatThing.value = round ? 0 : 1;
+  const cave = name == 'cave' || name == 'map', round = cave || ['skull', 'cell', 'eye', 'roots', 'veins'].includes(name), P = mesh.geometry.attributes.position.array, N = 24; u.flatThing.value = round ? 0 : 1;
   /* a coarse map of where the surface is, front and back */
   let front, back;
   if (!round) { front = new Float32Array(N * N).fill(-9); back = new Float32Array(N * N).fill(9);
@@ -23,7 +23,7 @@ export function matter(mesh, name, half) {
   const read = (m, x, y) => { const f = clamp((x / half[0] * .5 + .5) * N - .5, 0, N - 1.001), g = clamp((y / half[1] * .5 + .5) * N - .5, 0, N - 1.001), a = Math.floor(f), b = Math.floor(g), s = f - a, t = g - b; return (m[a + N * b] * (1 - s) + m[a + 1 + N * b] * s) * (1 - t) + (m[a + N * (b + 1)] * (1 - s) + m[a + 1 + N * (b + 1)] * s) * t };
   const inverse = mesh.matrix.clone().invert(), turn = new THREE.Matrix3().setFromMatrix4(mesh.matrix), b = new THREE.Vector3(), way = new THREE.Vector3(), where = new THREE.Vector3(), radius = (half[0] + half[1] + half[2]) / 3 * .82;
   let speed = 0, side = 0, touching = false;
-  const it = { u, mesh, name, round, force: 0, struck: 0, point: new THREE.Vector3(),
+  const it = { u, mesh, name, round, inverse, force: 0, struck: 0, point: new THREE.Vector3(),
     /* where the figure comes to rest when it visits this thing; `from` is where it comes from */
     door(from, t, out) { if (cave) return out.set(.30 * Math.sin(t * .05), -.18 + .12 * Math.sin(t * .07), .05).applyMatrix4(mesh.matrix); if (round) { out.copy(from).sub(mesh.position).normalize().multiplyScalar(radius * size + BODY * .25); return out.add(mesh.position) }
       b.copy(from).applyMatrix4(inverse); const s = b.z < 0 ? -1 : 1, x = half[0] * .42 * Math.sin(t * .11), y = half[1] * .36 * Math.sin(t * .07 + 1); return out.set(x, y, read(s > 0 ? front : back, x, y) + s * BODY * .25 / size).applyMatrix4(mesh.matrix) },
@@ -46,12 +46,50 @@ export function matter(mesh, name, half) {
   return it
 }
 
+/* ---------- the network's sight ----------
+   From far, a landscape shows only what one layer of a trained network keeps of it, in the true grain of that layer.
+   Its own colours return where someone is near, and spread from there, cell by cell. */
+const LOCAL = `uniform vec2 from; uniform float doubt;
+/* 1 = all doubt, 0 = settled; clarity grows from the place of the encounter */
+float unsure(vec2 place, vec2 size, float rough){ float r=(1.-doubt)*3.4-.15; return smoothstep(r-.5,r+.35,length((place-from)*size)+rough); }`;
+const SIGHT = `uniform sampler2D layer; uniform float cells; uniform vec2 half_; varying vec2 onLand; ${LOCAL}
+vec3 asSeen(vec3 own){ vec2 c=floor(onLand*cells); float a=texture2D(layer,(c+.5)/cells).r, h=fract(sin(dot(c,vec2(12.9898,78.233)))*43758.5453);
+  float on=smoothstep(.35,.65,unsure((c+.5)/cells,half_*2.,(h-.5)*.22)); return mix(own,vec3(.010+1.15*pow(a,1.6)),on*.96); }`;
+
+/* ---------- doubt ----------
+   The network's best guesses are possible versions of the land. Each point belongs to one version, as often as the network
+   believed in that guess; the less sure it was over all, the further the versions lie apart. The land itself is their mean. */
+export function doubting(mesh, half, seen, small, old) {
+  const data = Uint8Array.from(atob(seen.a), c => c.charCodeAt(0)), layer = new THREE.DataTexture(data, seen.n, seen.n, old ? THREE.LuminanceFormat : THREE.RedFormat); layer.minFilter = layer.magFilter = THREE.NearestFilter; layer.unpackAlignment = 1; layer.needsUpdate = true;
+  const sight = { layer: { value: layer }, cells: { value: seen.n }, half_: { value: new THREE.Vector2(half[0], half[1]) }, doubt: { value: 1 }, from: { value: new THREE.Vector2(.5, .5) } };
+  const P = mesh.geometry.attributes.position.array, I = mesh.geometry.index.array, T = I.length / 3, n = small ? 7000 : 20000, p = new Float32Array(n * 3), k = new Float32Array(n * 3), area = new Float32Array(T); let all = 0;
+  for (let t = 0; t < T; t++) { const [a, b, c] = [I[t * 3] * 3, I[t * 3 + 1] * 3, I[t * 3 + 2] * 3], x = P[b] - P[a], y = P[b + 1] - P[a + 1], u = P[c] - P[a], v = P[c + 1] - P[a + 1]; all += Math.abs(x * v - y * u) + 1e-9; area[t] = all }
+  for (let i = 0; i < n; i++) { const s = (i + Math.random()) / n * all; let lo = 0, hi = T - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (area[m] < s) lo = m + 1; else hi = m } let a = Math.random(), b = Math.random(); if (a + b > 1) { a = 1 - a; b = 1 - b }
+    const w = [1 - a - b, a, b]; for (let j = 0; j < 3; j++) for (let e = 0; e < 3; e++) p[i * 3 + e] += w[j] * P[I[lo * 3 + j] * 3 + e]; let q = Math.random(), v = 0; while (v < 3 && (q -= seen.p[v]) > 0) v++; k[i * 3] = v; k[i * 3 + 1] = Math.random() + Math.random() + Math.random() - 1.5; k[i * 3 + 2] = Math.random() }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('which', new THREE.BufferAttribute(k, 3));
+  const apart = 1.9 * seen.bits / Math.log2(1000) / mesh.scale.x;
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { from: sight.from, doubt: sight.doubt, time: { value: 0 }, haze: { value: .02 }, tall: { value: 540 }, apart: { value: apart }, own: { value: new THREE.Vector4(...seen.p) }, half_: sight.half_, layer: sight.layer, cells: sight.cells },
+    vertexShader: LOCAL + `attribute vec3 which; uniform float time, haze, tall, apart, cells; uniform vec4 own; uniform vec2 half_; uniform sampler2D layer; varying float tone;
+float version(float k,vec2 p){ return .55*sin(p.x*(2.1+k*.7)+k*2.3+time*.13)+.45*sin(p.y*(2.6-k*.4)-k*1.9-time*.11)+.35*sin((p.x+p.y)*(1.7+k*.5)+k*4.1+time*.09); }
+void main(){ vec4 v=vec4(version(0.,position.xy),version(1.,position.xy),version(2.,position.xy),version(3.,position.xy)); float mean=dot(v,own), mine=which.x<.5?v.x:which.x<1.5?v.y:which.x<2.5?v.z:v.w;
+  vec2 u=vec2(position.x/half_.x*.5+.5,.5-position.y/half_.y*.5); float d=unsure(u,half_*2.,0.); vec3 p=position; p.z+=apart*d*(mine-mean+which.y*.16*(1.+.5*sin(time*1.7+which.z*40.)));
+  vec4 c=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*c; float far=length(c.xyz)*haze, a=texture2D(layer,(floor(u*cells)+.5)/cells).r;
+  tone=(.20+.60*a)*smoothstep(.02,.6,d)*exp(-far*far); gl_PointSize=clamp(.021*length(modelViewMatrix[0].xyz)*${mesh.scale.x.toFixed(2)}/${mesh.scale.x.toFixed(2)}*tall*projectionMatrix[1][1]*.5/max(.001,-c.z)*${(1 / mesh.scale.x).toFixed(4)},1.,5.); }`,
+    fragmentShader: `varying float tone; void main(){ vec2 c=gl_PointCoord-.5; if(dot(c,c)>.25||tone<.01) discard; gl_FragColor=vec4(vec3(.86,.88,.88),tone); }` });
+  const points = new THREE.Points(g, m); points.position.copy(mesh.position); points.rotation.copy(mesh.rotation); points.scale.copy(mesh.scale); points.renderOrder = 2;
+  return { sight, points, bits: seen.bits, half }
+}
+
 /* lets an ordinary material bend */
-export const bending = (material, u) => { const m = material.clone(); m.onBeforeCompile = s => { Object.assign(s.uniforms, u);
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + DENT + '\nvarying vec3 bendSlope, bendWay; varying float bendShade;')
-    .replace('#include <begin_vertex>', 'vec3 slope;float bend=dent(position,slope);vec3 transformed=position+dentWay*bend;mat3 only=normalMatrix/length(normalMatrix[0]);bendSlope=only*slope;bendWay=only*dentWay;vec3 off=position-dentAt;off.z*=1.-flatThing;bendShade=exp(-dot(off,off)/(dentWide*dentWide)*1.5)*clamp(dentDeep/dentWide*2.4,-.35,1.)+length(slope)*.12*sign(bend);');
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 bendSlope, bendWay; varying float bendShade;')
-    .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb*=clamp(1.-.62*bendShade,.25,1.3);')
+export const bending = (material, u, sight) => { const m = material.clone(); if (sight) m.defines = { ...m.defines, SIGHT: '' }; m.onBeforeCompile = s => { Object.assign(s.uniforms, u, sight || {});
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + DENT + '\nvarying vec3 bendSlope, bendWay; varying float bendShade;\n#ifdef SIGHT\nuniform vec2 half_; varying vec2 onLand;\n#endif')
+    .replace('#include <begin_vertex>', '\n#ifdef SIGHT\nonLand=vec2(position.x/half_.x*.5+.5,.5-position.y/half_.y*.5);\n#endif\nvec3 slope;float bend=dent(position,slope);vec3 transformed=position+dentWay*bend;mat3 only=normalMatrix/length(normalMatrix[0]);bendSlope=only*slope;bendWay=only*dentWay;vec3 off=position-dentAt;off.z*=1.-flatThing;bendShade=exp(-dot(off,off)/(dentWide*dentWide)*1.5)*clamp(dentDeep/dentWide*2.4,-.35,1.)+length(slope)*.12*sign(bend);');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 bendSlope, bendWay; varying float bendShade;
+#ifdef SIGHT
+${SIGHT}
+#endif`)
+    .replace('#include <map_fragment>', '#include <map_fragment>\n#ifdef SIGHT\ndiffuseColor.rgb=asSeen(diffuseColor.rgb);\n#endif\ndiffuseColor.rgb*=clamp(1.-.62*bendShade,.25,1.3);')
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(normal-dot(normal,bendWay)*bendSlope);') }; return m };
 
 /* ---------- the skull as water ---------- */

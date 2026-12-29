@@ -2,7 +2,7 @@
    Every space holds a very small one. Whoever goes close enough shrinks with it until it is the whole world. */
 import * as THREE from 'three';
 import { surroundings, between, createSound } from './sound.js';
-import { matter, bending, pouring } from './matter.js';
+import { matter, bending, pouring, doubting } from './matter.js';
 import { WORLDS, POUR, RELIEF_ORDER } from './worlds.js';
 
 export const WIDE = 12, TINY = 1 / 14;                 /* radius of a space; size of a space seen from the one around it */
@@ -22,7 +22,7 @@ export function createSpace({ canvas, context, small = false, load = n => script
   const lamp = new THREE.DirectionalLight(0xffffff, 1.3); scene.add(lamp, lamp.target);
 
   /* ---------- things ---------- */
-  const things = {};
+  const things = {}; let sights = null;
   const thing = name => things[name] ??= (async () => {
     if (!window.SPACE_DATA?.[name]) await load(name);
     const d = window.SPACE_DATA[name], g = new THREE.BufferGeometry(), p = bytes(d.p), floor = name.startsWith('land');
@@ -44,7 +44,7 @@ export function createSpace({ canvas, context, small = false, load = n => script
     /* the flat pictures need inner points, or they could not bend */
     if (g.index.count == 6) { const h = d.half, f = new THREE.PlaneGeometry(2 * h[0], 2 * h[1], 90, 90), w = f.attributes.uv; for (let i = 0; i < w.count; i++) w.setY(i, 1 - w.getY(i)); g.copy(f) }
     d.p = d.raw = d.i = d.u = d.n = d.colour = d.fine = null; delete window.SPACE_DATA[name];
-    return { g, m, half: d.half }
+    return { g, m, half: d.half, graph: d.graph }
   })();
 
   /* ---------- the figure ---------- */
@@ -85,7 +85,9 @@ vec3 objectTangent=vec3(tangent.xyz);
     const own = { bones: { value: new Float32Array(252) }, toLand: { value: new THREE.Matrix4() }, relief: { value: relief }, tile: { value: 0 }, tiles: { value: L.count }, mold: { value: 0 }, beat: { value: 0 }, unit: { value: ONE } };
     const space = { w, group, cloud, own, lands, solids, body: null, at: V3(), goal: V3(), drift: V3(), fresh: true, ready: null };
     space.walls = () => space.hard ??= (() => { const o = [], v = V3(); for (const q of space.solids) { const P = q.mesh.geometry.attributes.position.array, n = P.length / 3, step = Math.max(1, Math.floor(n / (q.name == 'cave' ? 5000 : 500))); for (let i = 0; i < n; i += step) { v.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).applyMatrix4(q.mesh.matrix); o.push(v.x, v.y, v.z) } } return new Float32Array(o) })();
-    space.ready = Promise.all([...w.things.map(async ([name, at, turn, size]) => { const t = await thing(name), mesh = new THREE.Mesh(t.g); mesh.position.set(...at); mesh.rotation.set(...turn); mesh.scale.setScalar(size); mesh.updateMatrix(); mesh.matrixAutoUpdate = false; const solid = matter(mesh, name, t.half); mesh.material = bending(t.m, solid.u); solids.push(solid); group.add(mesh);
+    space.ready = Promise.all([...w.things.map(async ([name, at, turn, size]) => { if (!window.SEEN) await (sights ??= load('seen')); const t = await thing(name), mesh = new THREE.Mesh(t.g); mesh.position.set(...at); mesh.rotation.set(...turn); mesh.scale.setScalar(size); mesh.updateMatrix(); mesh.matrixAutoUpdate = false; const solid = matter(mesh, name, t.half); const seen = window.SEEN[name]; if (seen) { solid.doubt = doubting(mesh, t.half, seen, small, !renderer.capabilities.isWebGL2); group.add(solid.doubt.points) } mesh.material = bending(t.m, solid.u, solid.doubt?.sight);
+        if (t.graph) { solid.graph = t.graph; const G = t.graph, a = new Float32Array(G.lines.length * 3); G.lines.forEach((n, i) => a.set(G.at.slice(n * 3, n * 3 + 3), i * 3)); const web = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(a, 3)), new THREE.LineBasicMaterial({ color: 0x9a9a94, transparent: true, opacity: .38 })); web.position.copy(mesh.position); web.rotation.copy(mesh.rotation); web.scale.copy(mesh.scale); group.add(web) }
+        solids.push(solid); group.add(mesh);
         if (POUR[name]) { mesh.visible = false; solid.water = pouring(t.g, t.m.map, solid.u, { ...POUR[name], floor: (-3 - at[1]) / size, small }); solid.water.position.copy(mesh.position); solid.water.rotation.copy(mesh.rotation); solid.water.scale.copy(mesh.scale); group.add(solid.water) }
         const k = RELIEF_ORDER.indexOf(+name.slice(4)); if (k >= 0) lands.push({ k, mesh, at: mesh.position.clone(), size, inverse: mesh.matrix.clone().invert(), half: t.half }) }),
       thing('astronaut').then(t => { space.body = new THREE.Mesh(t.g, skin(t.m, own)); space.body.frustumCulled = false; space.body.matrixAutoUpdate = false; group.add(space.body) })]);
@@ -96,6 +98,9 @@ vec3 objectTangent=vec3(tangent.xyz);
   function live(space, t, dt, sound, seed) {           /* the figure drifts, looks for land, and takes on its relief */
     const [a, b, c] = space.w.path, own_t = t - (space.lag = (space.lag || 0) + (space.held ? dt : 0)), s = own_t * .055 + seed;   /* its own time stands still while it is held */
     const goal = space.goal.set(a[0] + b[0] * Math.sin(s * 1.3), a[1] + b[1] * Math.sin(s * 2.1 + 1), a[2] + b[2] * Math.cos(s * 1.3 + c));
+    /* in the inner map it is a walker: from piece to piece, as likely as the network finds them alike */
+    const net = space.solids.find(o => o.graph); if (net) { const G = net.graph, w = space.walker ??= { i: 225, j: 225, since: own_t }; if (own_t - w.since > 3.4 || own_t < w.since) { w.since = own_t; w.i = w.j; let q = Math.random(), k = 0; while (k < 5 && (q -= G.chance[w.i * 6 + k]) > 0) k++; w.j = G.next[w.i * 6 + k] }
+      const J = w.j * 3; goal.set(G.at[J] + G.up[J] * .17, G.at[J + 1] + G.up[J + 1] * .17 + .03, G.at[J + 2] + G.up[J + 2] * .17).applyMatrix4(net.mesh.matrix) }
     /* now and then its way bends towards something, brushes it, and bends away again */
     const guests = space.guests ??= space.w.visit.map(n => space.solids.find(o => o.name == n)).filter(Boolean), n = (own_t + seed * 5) / VISIT, f = n - Math.floor(n);
     if (guests.length) goal.lerp(guests[Math.floor(n) % guests.length].door(tmp2.set(...a), own_t, near), Math.pow(.5 - .5 * Math.cos(f * Math.PI * 2), 1.6));
@@ -108,6 +113,11 @@ vec3 objectTangent=vec3(tangent.xyz);
       for (const o of space.solids) o.feel(space.at, dt, away, space.drift.length());
       const n = Math.max(1, Math.ceil(dt / .03)), h = dt / n, W = .62; for (let i = 0; i < n; i++) { near.copy(goal).sub(space.at).clampLength(0, 3.2).multiplyScalar(W * W).addScaledVector(space.drift, -1.75 * W).addScaledVector(away, 3); space.drift.addScaledVector(near, h); space.at.addScaledVector(space.drift, h) } }
     for (const o of space.solids) if (o.water) { const u = o.water.material.uniforms; u.time.value = t; u.more.value = o.force; u.haze.value = scene.fog.density; u.tall.value = renderer.domElement.height }
+    /* evidence: whoever comes near, visitor or figure, settles a landscape; left alone, the doubt slowly returns */
+    for (const o of space.solids) if (o.doubt) { const q = o.doubt, reach = p => { near.copy(p).applyMatrix4(o.inverse); return Math.hypot(Math.max(0, Math.abs(near.x) - q.half[0]), Math.max(0, Math.abs(near.y) - q.half[1]), Math.max(0, Math.abs(near.z) - q.half[2] * .5)) * o.mesh.scale.x };
+      const mine = space === built[me.world] ? reach(me.at) : 99, x = near.x, y = near.y, its = reach(space.at) + 1.2, own = mine < its, d = Math.min(mine, its), F = q.sight.from.value; near.set(clamp((own ? x : near.x) / q.half[0] * .5 + .5, 0, 1), clamp(.5 - (own ? y : near.y) / q.half[1] * .5, 0, 1), 0); if (d < 6.5) { const k = q.sight.doubt.value > .9 ? 1 : 1 - Math.exp(-dt * .9); F.x += (near.x - F.x) * k; F.y += (near.y - F.y) * k }
+      const want = smooth((d - 2) / 4), v = q.sight.doubt; v.value += (want - v.value) * (1 - Math.exp(-dt * (want < v.value ? .8 : .16)));
+      const u = q.points.material.uniforms; u.time.value = t; u.haze.value = scene.fog.density; u.tall.value = renderer.domElement.height; q.points.visible = v.value > .02 }
     if (!space.body) return;
     let best = null, far = 1e9; for (const l of space.lands) { near.copy(space.at).applyMatrix4(l.inverse); const d = Math.hypot(Math.max(0, Math.abs(near.x) - l.half[0]), Math.max(0, Math.abs(near.y) - l.half[1]), near.z) * l.size; if (d < far) { far = d; best = l } }
     const o = space.own, want = best ? smooth(1.25 - far / 5.5) : 0;
