@@ -1,0 +1,1 @@
+{ "name": "pas-normales-landscapes", "private": true, "scripts": { "build": "esbuild src/space.js --bundle --minify --format=iife --global-name=OPEN --target=es2020 --outfile=js/space.js" }, "devDependencies": { "esbuild": "^0.25.0", "three": "0.160.0" } }

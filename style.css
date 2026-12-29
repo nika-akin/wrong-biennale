@@ -1,0 +1,25 @@
+@font-face { font-family: Host; src: url(fonts/host-grotesk.woff2) format("woff2"); font-display: swap }
+:root { color-scheme: only dark }
+* { box-sizing: border-box }
+html, body { height: 100%; margin: 0 }
+body { overflow: hidden; background: #060606; color: #f2f1ec; font: 400 16px/1.5 Host, "Helvetica Neue", Arial, sans-serif; letter-spacing: -.004em }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none }
+canvas:active { cursor: grabbing }
+#space { z-index: 0; opacity: 0; transition: opacity 1.8s ease } #space.open { opacity: 1 }
+#enter { pointer-events: auto; margin-top: 14px; font-size: clamp(19px, 1.7vw, 26px); letter-spacing: -.014em }
+#enter[disabled] { cursor: default; border-color: transparent; color: #b9b8b3 }
+#line { transition: opacity .8s } #line.gone { opacity: 0 }
+.inside h1 { display: none }
+header, nav, section, #wait { position: fixed; z-index: 2; text-shadow: 0 0 12px #000, 0 0 3px #000 }
+header { left: clamp(20px, 3.4vw, 56px); bottom: clamp(20px, 4.5vh, 44px); max-width: 60vw; pointer-events: none }
+h1 { margin: 0; font-size: clamp(19px, 1.7vw, 26px); font-weight: 400; line-height: 1.25; letter-spacing: -.014em }
+header p { margin: 4px 0 0; color: #b9b8b3 }
+nav { right: clamp(20px, 3.4vw, 56px); bottom: clamp(20px, 4.5vh, 44px); display: flex; gap: 24px }
+button { all: unset; cursor: pointer; padding: 10px 0 2px; border-bottom: 1px solid #77766f }
+button:hover, button[aria-expanded=true] { border-color: #f2f1ec }
+button:focus-visible, a:focus-visible { outline: 2px solid #f2f1ec; outline-offset: 5px }
+section { right: clamp(20px, 3.4vw, 56px); bottom: calc(clamp(20px, 4.5vh, 44px) + 62px); width: min(27em, 100vw - 40px); max-height: calc(100vh - 140px); overflow: auto; padding: 22px 24px; background: rgba(6, 6, 6, .82) }
+section p { margin: 0 0 12px } section p:last-child { margin: 0 } .soft { color: #b9b8b3 } a { color: inherit; text-underline-offset: .28em; text-decoration-thickness: 1px }
+[hidden] { display: none !important }
+#wait { inset: 0; display: grid; place-content: center; margin: 0; color: #b9b8b3; pointer-events: none }
+@media (max-width: 640px) { header { bottom: 84px; max-width: none; right: 20px } nav { left: 20px; right: auto; gap: 20px } section { left: 20px; right: 20px; width: auto } }

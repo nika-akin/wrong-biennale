@@ -1,63 +1,60 @@
+# Pas Normales Landscapes
 
-# [Pas Normales Landscapes](https://nika-akin.github.io/wrong-biennale/)
+[Enter the piece](https://nika-akin.github.io/wrong-biennale/)
 
-![Header Image Placeholder](./ab.png)
+![A soft figure of light in front of an invented mountain landscape](preview.jpg)
 
-**Pas Normales Landscapes**  is an interactive 3D space. [Enter here](https://nika-akin.github.io/wrong-biennale/)
----
+Nothing here is settled until someone comes close.
 
 ## Concept
-Pas Normales Landscapes explores how meaning is constructed through technological mediation. 
-This aligns with the theory of predictive coding (Friston, 2010), which posits that the brain constructs reality by generating predictions from incomplete sensory input. The AI-generated landscapes in Pas Normales Landscapes are not direct representations of the Earth, but virtual constructs—assemblages of possibility, shaped by both the limitations and creative capacities of machine learning algorithms.
-The project thus serves as a model for studying how both humans and machines generate coherent environments from fragmented data. 
-It investigates how reality is constructed—by both minds and machines—through processes of translation, inference, and creative synthesis. 
 
+None of these places exist. Satellite images from 1970 to 2025 (Earth Explorer) were handed to machine learning models, which guessed their depth and invented the rest. The result looks like land.
 
-This project was submitted for the **Wrong Biennale** and investigates the intersection of satellite imagery, deep learning, and cognitive science:
+The brain works in a similar way. According to predictive coding (Friston, 2010), it does not simply receive the world. It generates predictions from incomplete input, compares and corrects.
 
-- The scene contains **electron orbital clouds** (s, p, d orbitals) that can be explored interactively.  
-- Each orbital represents the **probabilistic densities** of electrons, serving as a **metaphor for the ambiguity of knowledge and measurements**.  
-- The 3D landscape itself is generated from **satellite images sampled from 1970–2025** using the Earth Explorer database.  
-- Depth inference and mesh generation were performed using **deep learning models**:
-  - **ZoeDepth Zero-Shot** for metric depth estimation from a single image.
-  - **Hunyuan3D-DIT-v2** in **ComfyUI** for single-image to 3D voxel inference.
-  - **KSampler: Karras, Euler, CFG 8.0** to reconstruct a 3D mesh surface.
+In the piece, a landscape stays a cloud of possible positions, shaped like the orbitals of an electron, until a figure comes near. Then it settles into land, and its relief presses into the body. Each shapes the other. When the figure moves on, the land goes back to being a guess.
 
----
+## In the piece
 
-## Navigation
+The entrance is a black and white film. **Enter** leads through it into the open space, where the landscapes and the figure have their own colours and materials.
 
-- Click the scene to enter **FPS controls** (desktop) or use **touch gestures** (mobile).  
-- **Desktop Controls**:
-  - `W` / `S` : Move forward / backward  
-  - `A` / `D` : Move left / right  
-  - `Space` : Move up  
-  - `Shift` : Move down  
-  - Mouse movement controls the camera orientation
-- **Mobile Controls**:
-  - Use touch drag to rotate camera  
-  - Pinch to zoom in/out  
-  - Pan gestures to move across the landscape
+Spaces lie inside spaces. Every small cloud holds another one. Go close and it grows until it is the whole world, while the old one becomes a dark horizon. There are four, and the last holds the first, so there is no outermost space.
 
-> **Audio-reactive elements**: Once the audio starts, the orbitals and landscape respond to tempo and pitch, creating a dynamic representation of quantum ambiguity in motion.
+- Drag to look, click or tap to go there. Arrow keys or W A S D, wheel or two fingers also work. Space rises, Q sinks.
+- The figure can be grabbed. It drifts back by itself.
+- Things are soft. Where the figure leans on a landscape or an object, it gives way, sends out a slow ring and swings back. Nothing is ever damaged.
+- The skull is made of points that run down like water, out over the red land, and gather again. It pours more when it is touched.
+- **Go out** leads to the larger space, **Entrance** back to the film.
+- **Sound on** starts the music, made in Pure Data. On the website, clouds, sea and figure respond to it.
 
----
+## Run it
 
-## Technical Details
+Open `index.html`. No installation. For the response to sound, use a local server, for example `python3 -m http.server`.
 
-- **3D Engine**: [Three.js](https://threejs.org/)  
-- **Models**: GLTF format for astronaut and satellite meshes  
-- **Audio**: Sound made with PD   
-- **Shaders**: Custom shaders for:
-  - Electron clouds
-  - Wave surfaces
-- **Interactive Orbitals**: Electron positions are generated procedurally based on s, p, d orbital shapes.
+## What is inside
 
----
+| | |
+|---|---|
+| `index.html`, `style.css` | the page |
+| `js/main.js` | loading, sound, hands, the way in and out |
+| `js/scene.js`, `js/shaders.js` | the film at the entrance |
+| `src/worlds.js` | **what stands where in the four spaces** |
+| `src/space.js` | the open space |
+| `src/matter.js` | how things bend, and the pouring skull |
+| `js/space.js` | the files in `src/`, bundled with three.js |
+| `data/` | the points for the film |
+| `data/space/` | landscapes, figure and objects with their colours |
+| `sound/` | the music |
+| `tools/` | how all this was made from the original meshes |
 
-## Installation / Usage
+After a change in `src/`: `npm install`, then `npm run build`.
 
-1. Clone this repository:
-   ```bash
-   git clone https://github.com/nika-akin/wrong-biennale.git
+## How it was made
 
+Depth from single images with ZoeDepth. Meshes with Hunyuan3D-DIT-v2 in ComfyUI. For the film, the meshes were turned into points: 46,000 per landscape, 52,000 for the figure. For the open space, each landscape was reduced to 24,000 triangles, and its original colours and fine surface were kept as images. The figure moves with its original 21 bones, and the relief of the nearest landscape is pressed into it. three.js (MIT licence).
+
+## Shown
+
+XOR pavilion [Phantom Gaze](https://thewrong.org/PhantomGaze), The Wrong Biennale 2025–26. The version shown there is kept under the tag `biennale-2025`.
+
+Veronika Batzdorfer, [batzdorfer.org](https://batzdorfer.org). Typeface: Host Grotesk (SIL Open Font License).
