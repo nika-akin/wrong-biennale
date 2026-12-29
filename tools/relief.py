@@ -1,4 +1,4 @@
-"""Turns the two face pictures into bodies: background away, volume from their outline and light."""
+"""Turns the face picture into a body: background away, volume from their outline and light."""
 import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter as G,distance_transform_edt as edt,binary_fill_holes,binary_opening,label,zoom
@@ -17,10 +17,3 @@ t=w/614;hx,hy,rx,ry=280*t,295*t,172*t,215*t;e=np.clip(1-((X-hx)/rx)**2-((Y-hy)/r
 nose=np.exp(-((X-318*t)/(26*t))**2-((Y-325*t)/(52*t))**2);L=G(c.mean(2),1.2)-G(c.mean(2),14)
 low=(Y>470*t);H=np.maximum(head*.52,inflate*.26)+.17*nose+.16*L+np.where(low,.06*np.sin(X/(38*t)+Y/(70*t)),0)
 B=-np.maximum(head*.42,inflate*.18);H=G(H,1.2);P,F,U,N=grid(c,m,H,3,B);np.savez('ex/veins.npz',v=P,f=F,uv=U,n=N);print('veins',len(P),len(F),'share',m.mean().round(2));Image.fromarray((np.where(m[...,None],c,0)*255).astype('u1')).save('mask1.png')
-# the embroidered face: cut from the table, bent like a land, its threads as mountains
-c=np.asarray(Image.open('ex/img1').convert('RGB')).astype(float)/255;h,w=c.shape[:2];r,g,b=c[...,0],c[...,1],c[...,2]
-wood=(r-b>.17)&(g-b>.04)&(r>g);m=~wood;m=binary_fill_holes(binary_opening(G(m.astype(float),2)>.5,iterations=3));l,k=label(m);m=l==np.bincount(l.ravel())[1:].argmax()+1
-Y,X=np.mgrid[:h,:w];x=(X-w/2)/(h/2);y=-(Y-h/2)/(h/2);gray=c.mean(2);thread=G((c.max(2)-c.min(2)),4);L=G(gray,1.3)-G(gray,12)
-H=-.42*x**2*1.5-.10*y**2+.16*np.sin(y*2.6+.5)+.09*np.sin(x*3.2+y*1.7)+.30*thread+.10*L;H=G(H,1.6)
-P,F,U,N=grid(c,m,H,5);np.savez('ex/embroidery.npz',v=P,f=F,uv=U,n=N);print('embroidery',len(P),len(F),'share',m.mean().round(2));Image.fromarray((np.where(m[...,None],c,0)*255).astype('u1')).save('mask2.png')
-a=Image.open('mask1.png');b=Image.open('mask2.png');i=Image.new('RGB',(a.width+b.width,1190));i.paste(a,(0,0));i.paste(b,(a.width,0));i.resize((i.width//2,595)).save('masks.png')
