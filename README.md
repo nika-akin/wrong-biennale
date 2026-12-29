@@ -19,7 +19,7 @@ In the piece, a landscape stays a cloud of possible positions, shaped like the o
 The entrance is a black and white film. **Enter** leads through it into the open space, where the landscapes and the figure have their own colours and materials.
 
 Spaces lie inside spaces. Every small cloud holds another one. Go close and it grows until it is the whole world, while the old one becomes a dark horizon. There are five, and the last holds the first, so there is no outermost space.
-![A soft figure of light in front of an invented mountain landscape](close.jpg)
+![all movements](close.jpg)
 
 - Drag to look, click or tap to go there. Arrow keys or W A S D, wheel or two fingers also work. Space rises, Q sinks.
 - The figure can be grabbed. It drifts back by itself.
