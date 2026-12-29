@@ -1,8 +1,9 @@
 /* The open space behind the film: free movement, original colours and materials, spaces inside spaces.
    Every space holds a very small one. Whoever goes close enough shrinks with it until it is the whole world. */
 import * as THREE from 'three';
+import { surroundings, between, createSound } from './sound.js';
 import { matter, bending, pouring } from './matter.js';
-import { WORLDS, RELIEF_ORDER } from './worlds.js';
+import { WORLDS, POUR, RELIEF_ORDER } from './worlds.js';
 
 export const WIDE = 12, TINY = 1 / 14;                 /* radius of a space; size of a space seen from the one around it */
 const V3 = (a = [0, 0, 0]) => new THREE.Vector3(...a), next = i => (i + 1) % WORLDS.length, before = i => (i + WORLDS.length - 1) % WORLDS.length;
@@ -30,6 +31,7 @@ export function createSpace({ canvas, context, small = false, load = n => script
     const i = bytes(d.i).buffer; g.setIndex(new THREE.BufferAttribute(d.wide ? new Uint32Array(i) : new Uint16Array(i), 1));
     const u = new Uint16Array(bytes(d.u).buffer), uv = new Float32Array(u.length); for (let k = 0; k < u.length; k++) uv[k] = d.ub[k % 2] + u[k] / 65535 * d.ub[2 + k % 2]; at('uv', uv, 2);
     if (d.n) at('normal', new Float32Array(new Int8Array(bytes(d.n).buffer)).map(x => x / 127), 3); else g.computeVertexNormals();
+    if (d.shade) { const a = bytes(d.shade), c = new Float32Array(a.length * 3); for (let i = 0; i < a.length; i++) c.fill(.02 + .98 * Math.pow(a[i] / 255, 2), i * 3, i * 3 + 3); at('color', c, 3) }
     if (d.j) { /* one direction of growth per place, so the skin never tears along its seams */
       const P = g.attributes.position.array, N = g.attributes.normal.array, sum = new Map(), key = i => `${P[i * 3].toFixed(4)},${P[i * 3 + 1].toFixed(4)},${P[i * 3 + 2].toFixed(4)}`, n = P.length / 3, G = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) { const k = key(i), v = sum.get(k) || [0, 0, 0]; for (let c = 0; c < 3; c++) v[c] += N[i * 3 + c]; sum.set(k, v) }
@@ -37,7 +39,7 @@ export function createSpace({ canvas, context, small = false, load = n => script
       at('joint', new Float32Array(bytes(d.j)), 4); at('share', new Float32Array(bytes(d.w)).map(x => x / 255), 4) }
     const most = small ? (d.j ? 1024 : 512) : 2048, tex = async (url, colour) => { const t = await image(url, most); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; if (colour) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t };
     const [map, fine] = await Promise.all([tex(d.colour, true), d.fine ? tex(d.fine) : null]);
-    const m = new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide, metalness: floor ? .8 : d.metal, roughness: floor ? .74 : d.rough });
+    const m = new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide, vertexColors: !!d.shade, metalness: floor ? .8 : d.metal, roughness: floor ? .74 : d.rough });
     if (fine) { m.normalMap = fine; m.normalMapType = d.j ? THREE.TangentSpaceNormalMap : THREE.ObjectSpaceNormalMap }
     /* the flat pictures need inner points, or they could not bend */
     if (g.index.count == 6) { const h = d.half, f = new THREE.PlaneGeometry(2 * h[0], 2 * h[1], 90, 90), w = f.attributes.uv; for (let i = 0; i < w.count; i++) w.setY(i, 1 - w.getY(i)); g.copy(f) }
@@ -81,28 +83,30 @@ vec3 objectTangent=vec3(tangent.xyz);
     const sea = new THREE.Mesh(seaShape, seaMaterial); sea.position.y = w.sea; group.add(sea);
     const cloud = new THREE.Points(clouds[i % 3], new THREE.PointsMaterial({ size: small ? 1.4 : 1.2, sizeAttenuation: false, transparent: true, opacity: .3, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); cloud.position.set(...w.inner); cloud.scale.setScalar(WIDE * TINY); group.add(cloud);
     const own = { bones: { value: new Float32Array(252) }, toLand: { value: new THREE.Matrix4() }, relief: { value: relief }, tile: { value: 0 }, tiles: { value: L.count }, mold: { value: 0 }, beat: { value: 0 }, unit: { value: ONE } };
-    const space = { w, group, cloud, own, lands, solids, body: null, at: V3(), pull: V3(), lean: V3(), ready: null };
+    const space = { w, group, cloud, own, lands, solids, body: null, at: V3(), goal: V3(), drift: V3(), fresh: true, ready: null };
+    space.walls = () => space.hard ??= (() => { const o = [], v = V3(); for (const q of space.solids) { const P = q.mesh.geometry.attributes.position.array, n = P.length / 3, step = Math.max(1, Math.floor(n / (q.name == 'cave' ? 5000 : 500))); for (let i = 0; i < n; i += step) { v.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).applyMatrix4(q.mesh.matrix); o.push(v.x, v.y, v.z) } } return new Float32Array(o) })();
     space.ready = Promise.all([...w.things.map(async ([name, at, turn, size]) => { const t = await thing(name), mesh = new THREE.Mesh(t.g); mesh.position.set(...at); mesh.rotation.set(...turn); mesh.scale.setScalar(size); mesh.updateMatrix(); mesh.matrixAutoUpdate = false; const solid = matter(mesh, name, t.half); mesh.material = bending(t.m, solid.u); solids.push(solid); group.add(mesh);
-        if (name == 'skull') { mesh.visible = false; solid.water = pouring(t.g, t.m.map, solid.u, (-3 - at[1]) / size, small); solid.water.position.copy(mesh.position); solid.water.rotation.copy(mesh.rotation); solid.water.scale.copy(mesh.scale); group.add(solid.water) }
+        if (POUR[name]) { mesh.visible = false; solid.water = pouring(t.g, t.m.map, solid.u, { ...POUR[name], floor: (-3 - at[1]) / size, small }); solid.water.position.copy(mesh.position); solid.water.rotation.copy(mesh.rotation); solid.water.scale.copy(mesh.scale); group.add(solid.water) }
         const k = RELIEF_ORDER.indexOf(+name.slice(4)); if (k >= 0) lands.push({ k, mesh, at: mesh.position.clone(), size, inverse: mesh.matrix.clone().invert(), half: t.half }) }),
       thing('astronaut').then(t => { space.body = new THREE.Mesh(t.g, skin(t.m, own)); space.body.frustumCulled = false; space.body.matrixAutoUpdate = false; group.add(space.body) })]);
     return space
   })();
 
-  const spin = new THREE.Matrix4(), hold = new THREE.Matrix4(), near = V3(), tmp2 = V3(), away = V3(), VISIT = 19;
+  const spin = new THREE.Matrix4(), hold = new THREE.Matrix4(), near = V3(), tmp2 = V3(), away = V3(), VISIT = 31;
   function live(space, t, dt, sound, seed) {           /* the figure drifts, looks for land, and takes on its relief */
     const [a, b, c] = space.w.path, own_t = t - (space.lag = (space.lag || 0) + (space.held ? dt : 0)), s = own_t * .055 + seed;   /* its own time stands still while it is held */
-    space.at.set(a[0] + b[0] * Math.sin(s * 1.3), a[1] + b[1] * Math.sin(s * 2.1 + 1), a[2] + b[2] * Math.cos(s * 1.3 + c));
-    /* now and then it visits something and leans on it */
-    const guests = space.solids.filter(o => space.w.visit.includes(o.name)).sort((a, b) => space.w.visit.indexOf(a.name) - space.w.visit.indexOf(b.name));
-    if (guests.length) { const n = (own_t + seed * 5) / VISIT, g = guests[Math.floor(n) % guests.length], f = n - Math.floor(n); space.at.lerp(g.door(tmp2.set(...a), own_t, near), smooth(f / .42) * (1 - smooth((f - .62) / .38))) }
-    /* in the hand it is exactly where the hand is; afterwards it finds its way back slowly */
-    if (space.held) { space.pull.copy(space.held.goal).sub(space.at); space.clear = 0 } else space.pull.multiplyScalar(Math.exp(-dt * .22));
-    space.clear = Math.min(1, (space.clear ?? 1) + dt * .25); space.at.add(space.pull);
+    const goal = space.goal.set(a[0] + b[0] * Math.sin(s * 1.3), a[1] + b[1] * Math.sin(s * 2.1 + 1), a[2] + b[2] * Math.cos(s * 1.3 + c));
+    /* now and then its way bends towards something, brushes it, and bends away again */
+    const guests = space.guests ??= space.w.visit.map(n => space.solids.find(o => o.name == n)).filter(Boolean), n = (own_t + seed * 5) / VISIT, f = n - Math.floor(n);
+    if (guests.length) goal.lerp(guests[Math.floor(n) % guests.length].door(tmp2.set(...a), own_t, near), Math.pow(.5 - .5 * Math.cos(f * Math.PI * 2), 1.6));
     /* it keeps clear of the small space, where it would be a giant */
-    if (!space.held) { near.copy(space.at).sub(tmp2.set(...space.w.inner)); const d = near.length(); if (d < 3.1) space.at.addScaledVector(near.divideScalar(d || 1), (3.1 - d) * .9 * smooth(space.clear)) }
-    /* touch: things give way, and push back a little */
-    away.set(0, 0, 0); for (const o of space.solids) o.feel(space.at, dt, away); space.lean.lerp(away, 1 - Math.exp(-dt * 6)); space.at.add(space.lean);
+    near.copy(goal).sub(tmp2.set(...space.w.inner)); const gap = near.length(); if (gap < 3.4) goal.addScaledVector(near.divideScalar(gap || 1), (3.4 - gap) * .9);
+    if (space.fresh) { space.at.copy(goal); space.fresh = false }
+    away.set(0, 0, 0);
+    if (space.held) { near.copy(space.held.goal).sub(space.at).divideScalar(Math.max(dt, .008)); space.drift.lerp(near, .25).clampLength(0, 1.6); space.at.lerp(space.held.goal, 1 - Math.exp(-dt * 14)); for (const o of space.solids) o.feel(space.at, dt, away, space.drift.length()) }
+    else { /* drawn softly, like something heavy in water; the hand's last movement carries on */
+      for (const o of space.solids) o.feel(space.at, dt, away, space.drift.length());
+      const n = Math.max(1, Math.ceil(dt / .03)), h = dt / n, W = .62; for (let i = 0; i < n; i++) { near.copy(goal).sub(space.at).clampLength(0, 3.2).multiplyScalar(W * W).addScaledVector(space.drift, -1.75 * W).addScaledVector(away, 3); space.drift.addScaledVector(near, h); space.at.addScaledVector(space.drift, h) } }
     for (const o of space.solids) if (o.water) { const u = o.water.material.uniforms; u.time.value = t; u.more.value = o.force; u.haze.value = scene.fog.density; u.tall.value = renderer.domElement.height }
     if (!space.body) return;
     let best = null, far = 1e9; for (const l of space.lands) { near.copy(space.at).applyMatrix4(l.inverse); const d = Math.hypot(Math.max(0, Math.abs(near.x) - l.half[0]), Math.max(0, Math.abs(near.y) - l.half[1]), near.z) * l.size; if (d < far) { far = d; best = l } }
@@ -111,7 +115,7 @@ vec3 objectTangent=vec3(tangent.xyz);
     if (best && best !== space.land) { o.mold.value *= Math.exp(-dt * 1.6); if (o.mold.value < .06 || !space.land) space.land = best } else o.mold.value += (want - o.mold.value) * (1 - Math.exp(-dt * .9));
     hold.makeRotationFromEuler(new THREE.Euler(.22 * Math.sin(s * 3.1), s * 1.1 + .4 * Math.sin(s * 1.9), .3 * Math.sin(s * 2.3))).setPosition(space.at).multiply(stand); space.body.matrix.copy(hold);
     if (space.land) { o.tile.value = space.land.k; o.toLand.value.copy(space.land.inverse).multiply(hold); const h = space.land.half; spin.makeScale(1.6 / h[0], 1.6 / h[1], 1); o.toLand.value.premultiply(spin) }
-    o.beat.value = sound; o.bones.value.set(skeleton(A, t + seed * 9, o.mold.value))
+    o.beat.value = sound; o.bones.value.set(skeleton(A, t * 1.15 + seed * 9, o.mold.value * .3))
   }
 
   /* ---------- the visitor ---------- */
@@ -130,7 +134,18 @@ vec3 objectTangent=vec3(tangent.xyz);
   const gather = async () => { const w = me.world; await build(w).ready; if (!built[next(w)]) await build(next(w)).ready; if (!built[before(w)]) await build(before(w)).ready };
 
   const ray = new THREE.Raycaster(), eye = (x, y) => { camera.updateMatrixWorld(); ray.setFromCamera(new THREE.Vector2(x, y), camera); return ray.ray };
+  /* ---------- what can be heard ---------- */
+  let ears = null, listen = 0; const NAMES = [...new Set(WORLDS.flatMap(w => w.things.map(t => t[0])))], order = n => NAMES.indexOf(n) * 5 % 14;
+  const hear = (space, name, at, force, pitch) => { if (!ears) return; const w = space.walls(), v = tmp.copy(at).sub(me.at).applyQuaternion(camera.quaternion.clone().invert()); ears.play(order(name), v.toArray(), force, between(w, me.at.toArray(), at.toArray ? at.toArray() : at), pitch) };
+  const heard = (t, dt) => { if (!ears) return; const s = built[me.world]; if (!s?.body) return; listen -= dt; if (listen < 0) { listen = .3; ears.around(surroundings(s.walls(), ...me.at.toArray())) }
+    for (const o of s.solids) { if (o.struck) { hear(s, o.name, o.point, .25 + .75 * Math.min(1, o.struck / 1.1), 1); o.struck = 0 }
+      /* running water is heard only now and then, and only from close by */
+      if (o.water && me.at.distanceTo(o.mesh.position) < 5.5 && (o.drop = (o.drop ?? 4) - dt) < 0) { o.drop = 7 + 9 * Math.random(); hear(s, o.name, o.mesh.position, .22, 1.35) } } };
+
   const api = {
+    /* sound starts here, after a click */
+    async sound(context, clips) { ears = createSound(context, clips); await ears.ready; return ears },
+    quiet() { ears = null },
     me, camera, scene, renderer, built,
     ready: () => build(0).ready.then(() => { gather() }),
     /* x and y from -1 to 1 */
@@ -153,7 +168,8 @@ vec3 objectTangent=vec3(tangent.xyz);
       push.clampLength(0, 1.6).applyEuler(camera.rotation); push.y += (keys.up || 0) - (keys.down || 0);
       if (me.go) { dir.copy(me.go.at).sub(me.at); const d = dir.length(); if (d < .03 * k) me.go = null; else { push.copy(dir).divideScalar(d).multiplyScalar(Math.min(1.5, d / k * .45)); if (me.go.turn != null) { const a = Math.atan2(Math.sin(me.go.turn - me.wantYaw), Math.cos(me.go.turn - me.wantYaw)); me.wantYaw += a * (1 - Math.exp(-dt * .8)); me.wantPitch += (-.1 - me.wantPitch) * (1 - Math.exp(-dt * .8)) } } }
       me.speed.lerp(push.multiplyScalar(3.4 * k), 1 - Math.exp(-dt * 3.2)); me.at.addScaledVector(me.speed, dt);
-      if (cross()) gather(); place();
+      if (cross()) { gather(); if (ears) { listen = 0; ears.play(3 + me.world * 3, [0, 0, -1], .5, 0, .8) } } place();
+      heard(time, dt);
       const kk = pace(); camera.position.copy(me.at); camera.near = .03 * kk; camera.far = 420 * kk; camera.updateProjectionMatrix(); scene.fog.density = .019 / kk;
       lamp.position.copy(me.at); lamp.target.position.copy(me.at).add(camera.getWorldDirection(tmp)); lamp.target.updateMatrixWorld();
       seaMaterial.uniforms.time.value = time; seaMaterial.uniforms.amp.value += (sound - seaMaterial.uniforms.amp.value) * .1;
@@ -165,4 +181,5 @@ vec3 objectTangent=vec3(tangent.xyz);
   return api
 }
 
+export { createSound, surroundings, between };
 export { DataTexture, LinearFilter } from 'three';

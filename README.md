@@ -23,9 +23,9 @@ Spaces lie inside spaces. Every small cloud holds another one. Go close and it g
 - Drag to look, click or tap to go there. Arrow keys or W A S D, wheel or two fingers also work. Space rises, Q sinks.
 - The figure can be grabbed. It drifts back by itself.
 - Things are soft. Where the figure leans on a landscape or an object, it gives way, sends out a slow ring and swings back. Nothing is ever damaged.
-- The skull is made of points that run down like water, out over the red land, and gather again. It pours more when it is touched.
+- The skull and the face of veins are made of points that run down like water, out over the red land, and gather again. They pour more when touched. Behind them stands a cave one can fly into.
 - **Go out** leads to the larger space, **Entrance** back to the film.
-- **Sound on** starts the music, made in Pure Data. On the website, clouds, sea and figure respond to it.
+- **Sound on** plays the whole music at the entrance, made in Pure Data. Inside there is silence until something happens: every thing has its own sound, cut from the music. Near is loud, far is faint. The echo follows the walls around the listener, and stone in between muffles it.
 
 ## Run it
 
@@ -40,7 +40,8 @@ Open `index.html`. No installation. For the response to sound, use a local serve
 | `js/scene.js`, `js/shaders.js` | the film at the entrance |
 | `src/worlds.js` | **what stands where in the four spaces** |
 | `src/space.js` | the open space |
-| `src/matter.js` | how things bend, and the pouring skull |
+| `src/matter.js` | how things bend, and the pouring faces |
+| `src/sound.js` | event sounds, distance, echo |
 | `js/space.js` | the files in `src/`, bundled with three.js |
 | `data/` | the points for the film |
 | `data/space/` | landscapes, figure and objects with their colours |

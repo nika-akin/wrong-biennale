@@ -25,10 +25,9 @@ def obj(name,i,tex,size=1024,m=None,r=.55,a=0,**x):
 obj('patch',0,0,m=.45,r=.58);obj('roots',4,2,m=.06);obj('eye',5,3,m=0);obj('cell',15,10,m=0);obj('skull',16,9,m=0)
 q=np.array([[-1,-1,0],[1,-1,0],[1,1,0],[-1,1,0]],'f4');F=np.array([[0,1,2],[0,2,3]]);U=np.array([[0,1],[1,1],[1,0],[0,0]],'f4');N=np.tile([0,0,1.],(4,1))
 write('rivers',q,F,U,dict(colour=jpg(Image.open('ex/img7'),1024,86)),N,metal=0,rough=.55)
-for k,i in (('embroidery',1),('veins',2)):
-    im=Image.open(f'ex/img{i}');w,h=im.size;write(k,q*[1,h/w,1],F,U,dict(colour=jpg(im,1024,84)),N,metal=0,rough=.55)
-z=np.load('ex/land106.npz') if os.path.exists('ex/land106.npz') else None
-if z is not None: write('veil',z['v'],z['f'],z['uv'],dict(colour=jpg(Image.open('ex/c106.jpg'),1024,80),fine=jpg(Image.open('ex/n106.jpg'),1024,70)),metal=0,rough=.55)
+for k,i,q in (('embroidery',1,84),('veins',2,86)):
+    z=np.load(f'ex/{k}.npz');im=Image.open(f'ex/img{i}');write(k,z['v'],z['f'],z['uv'],dict(colour=jpg(im,1024,q)),z['n'],metal=0,rough=.6)
+z=np.load('ex/cave.npz');write('cave',z['v'],z['f'],z['uv'],dict(colour=jpg(Image.open('ex/c107.jpg'),2048,78),fine=jpg(Image.open('ex/n107.jpg'),2048,66)),None,metal=0,rough=.62,shade=b64(np.round(np.clip(z['ao'],0,1)*255).astype('u1').tobytes()))
 # the figure keeps its original surface, relief and 21 bones
 v=np.fromfile('a_v.bin','<f4').reshape(-1,3);J=np.fromfile('a_j.bin','<u2').reshape(-1,4);W=np.fromfile('a_w.bin','<f4').reshape(-1,4);W/=W.sum(1,keepdims=True)
 # sew the seams: points that belong together get one place and one set of bone weights

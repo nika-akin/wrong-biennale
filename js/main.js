@@ -14,7 +14,8 @@
     requestAnimationFrame(frame);
     const dt = Math.min(.1, (now - last) / 1000 || 0); last = now;
     if (document.hidden) return;
-    if (analyser && !music.paused) { analyser.getByteFrequencyData(bins); level += (bins.reduce((a, b) => a + b, 0) / bins.length / 150 - level) * .12 } else level *= .95;
+    const meter = inside ? analyser2 : music.paused ? null : analyser; bins ??= new Uint8Array(64);
+    if (meter && on) { meter.getByteFrequencyData(bins); level += (bins.reduce((a, b) => a + b, 0) / bins.length / 150 - level) * .12 } else level *= .95;
     /* a softer picture on slower machines */
     slow = slow * .96 + (dt > .034 ? .04 : 0); if (slow > .6 && quality > .35) { quality *= .75; slow = 0 }
     if (draw && filmOn) {
@@ -36,12 +37,13 @@
       if (typeof OPEN == 'undefined') await load('js/space.js');
       open.hidden = false; space ??= OPEN.createSpace({ canvas: open, small: touch });
       await space.ready(); dip = 1; fit(); space.step({ time: walk = 20, dt: 0, keys }); space.draw(); await later(.9);
-      inside = true; open.classList.add('open'); canvas.style.pointerEvents = 'none'; open.style.zIndex = 1; document.body.classList.add('inside'); b.hidden = true;
+      inside = true; if (on) { fadeMusic(0); listenInside().catch(console.error) } open.classList.add('open'); canvas.style.pointerEvents = 'none'; open.style.zIndex = 1; document.body.classList.add('inside'); b.hidden = true;
       $('out').hidden = $('leave').hidden = false; await later(2); if (inside) filmOn = false;
       hint([touch ? 'Drag to look. Tap to go there.' : 'Drag to look. Click to go there.', 'You can take the figure by the hand.', 'The small cloud is another space.'])
     } catch (e) { console.error(e); open.hidden = true; dip = 0; b.disabled = false; b.textContent = 'Try again' }
   });
   $('leave').addEventListener('click', () => { inside = false; filmOn = true; dip = 0; open.classList.remove('open'); canvas.style.pointerEvents = ''; document.body.classList.remove('inside'); setTimeout(() => { if (!inside) open.style.zIndex = '' }, 1800);
+    space?.quiet(); if (on) { music.volume = 0; music.play().then(() => fadeMusic(.7)).catch(() => {}) }
     $('out').hidden = $('leave').hidden = true; $('enter').hidden = $('enter').disabled = false; $('enter').textContent = 'Enter'; line.textContent = first; line.classList.remove('gone') });
   $('out').addEventListener('click', () => space.out());
 
@@ -63,13 +65,19 @@
   open.addEventListener('wheel', e => { e.preventDefault(); if (inside) space.push(Math.max(-3, Math.min(3, -e.deltaY * (e.deltaMode ? .4 : .012)))) }, { passive: false });
   const KEYS = { KeyW: 'ahead', ArrowUp: 'ahead', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyE: 'up', KeyQ: 'down', ShiftLeft: 'down' };
 
-  /* ---------- sound: starts with one click, also on phones ---------- */
+  /* ---------- sound: starts with one click, also on phones ----------
+     At the entrance the whole music plays. Inside there is silence until something happens. */
+  let audio = null, on = false, ears = null;
+  const fadeMusic = to => { const from = music.volume, t0 = performance.now(); (function go() { const k = Math.min(1, (performance.now() - t0) / 1800); music.volume = from + (to - from) * k; if (k < 1) requestAnimationFrame(go); else if (!to) music.pause() })() };
+  const listenInside = async () => { if (!on || !space) return; if (!window.SOUNDS) await load('data/sounds.js'); ears = await space.sound(audio, window.SOUNDS); if (!analyser2) { analyser2 = audio.createAnalyser(); analyser2.fftSize = 128 } ears.out.connect(analyser2) }; let analyser2 = null;
   $('sound').addEventListener('click', async () => {
-    if (!music.paused) { music.pause(); $('sound').textContent = 'Sound on'; return }
+    if (on) { on = false; space?.quiet(); music.pause(); $('sound').textContent = 'Sound on'; return }
     try {
-      if (!analyser && location.protocol.startsWith('http')) { const a = new (window.AudioContext || window.webkitAudioContext)(), s = a.createMediaElementSource(music); analyser = a.createAnalyser(); analyser.fftSize = 128; bins = new Uint8Array(analyser.frequencyBinCount); s.connect(analyser); analyser.connect(a.destination); await a.resume() }
-      music.volume = .7; await music.play(); $('sound').textContent = 'Sound off'
-    } catch (e) { $('sound').textContent = 'No sound available' }
+      audio ??= new (window.AudioContext || window.webkitAudioContext)(); await audio.resume(); on = true; $('sound').textContent = 'Sound off';
+      if (inside) return void await listenInside();
+      if (!analyser && location.protocol.startsWith('http')) { const s = audio.createMediaElementSource(music); analyser = audio.createAnalyser(); analyser.fftSize = 128; bins = new Uint8Array(64); s.connect(analyser); analyser.connect(audio.destination) }
+      music.volume = .7; await music.play()
+    } catch (e) { on = false; console.error(e); $('sound').textContent = 'No sound available' }
   });
   const pause = () => { playing = !playing; $('pause').textContent = playing ? 'Pause' : 'Continue' };
   $('pause').addEventListener('click', pause); if (calmer) $('pause').textContent = 'Continue';
