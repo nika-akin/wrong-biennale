@@ -13,17 +13,18 @@ export function matter(mesh, name, half) {
   const size = mesh.scale.x, u = { dentAt: { value: new THREE.Vector3() }, dentWay: { value: new THREE.Vector3(0, 0, -1) }, dentDeep: { value: 0 }, dentWide: { value: REACH / size }, ringAge: { value: 9 }, ringDeep: { value: 0 }, flatThing: { value: 0 } };
   const cave = name == 'cave' || name == 'map', round = cave || ['skull', 'cell', 'eye', 'roots', 'veins'].includes(name), P = mesh.geometry.attributes.position.array, N = 24; u.flatThing.value = round ? 0 : 1;
   /* a coarse map of where the surface is, front and back */
-  let front, back;
-  if (!round) { front = new Float32Array(N * N).fill(-9); back = new Float32Array(N * N).fill(9);
+  const front = new Float32Array(N * N), back = new Float32Array(N * N);
+  const remap = () => { if (round) return; front.fill(-9); back.fill(9);
     for (let i = 0; i < P.length; i += 3) { const c = clamp(Math.floor((P[i] / half[0] * .5 + .5) * N), 0, N - 1) + N * clamp(Math.floor((P[i + 1] / half[1] * .5 + .5) * N), 0, N - 1); front[c] = Math.max(front[c], P[i + 2]); back[c] = Math.min(back[c], P[i + 2]) }
-    for (const m of [front, back]) { const full = m.map(v => Math.abs(v) > 8 ? 0 : v); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let s = 0, n = 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const c = clamp(x + a, 0, N - 1) + N * clamp(y + b, 0, N - 1); if (Math.abs(m[c]) < 8) { s += full[c]; n++ } } full[x + N * y + N * N * 0] = n ? s / n : 0 } m.set(full) } }
+    for (const m of [front, back]) { const full = new Float32Array(N * N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let s = 0, n = 0; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const c = clamp(x + a, 0, N - 1) + N * clamp(y + b, 0, N - 1); if (Math.abs(m[c]) < 8) { s += m[c]; n++ } } full[x + N * y] = n ? s / n : 0 } m.set(full) } };
+  remap();
   /* the cave is felt by its walls, not by its outline */
   const walls = []; if (cave) for (let i = 0; i < P.length; i += 3 * 23) walls.push(P[i], P[i + 1], P[i + 2]);
   const wall = () => { let k = 0, m = 1e9; for (let i = 0; i < walls.length; i += 3) { const d = (walls[i] - b.x) ** 2 + (walls[i + 1] - b.y) ** 2 + (walls[i + 2] - b.z) ** 2; if (d < m) { m = d; k = i } } where.set(walls[k], walls[k + 1], walls[k + 2]); return Math.sqrt(m) };
   const read = (m, x, y) => { const f = clamp((x / half[0] * .5 + .5) * N - .5, 0, N - 1.001), g = clamp((y / half[1] * .5 + .5) * N - .5, 0, N - 1.001), a = Math.floor(f), b = Math.floor(g), s = f - a, t = g - b; return (m[a + N * b] * (1 - s) + m[a + 1 + N * b] * s) * (1 - t) + (m[a + N * (b + 1)] * (1 - s) + m[a + 1 + N * (b + 1)] * s) * t };
   const inverse = mesh.matrix.clone().invert(), turn = new THREE.Matrix3().setFromMatrix4(mesh.matrix), b = new THREE.Vector3(), way = new THREE.Vector3(), where = new THREE.Vector3(), radius = (half[0] + half[1] + half[2]) / 3 * .82;
   let speed = 0, side = 0, touching = false;
-  const it = { u, mesh, name, round, inverse, force: 0, struck: 0, point: new THREE.Vector3(),
+  const it = { u, mesh, name, round, inverse, remap, force: 0, struck: 0, point: new THREE.Vector3(),
     /* where the figure comes to rest when it visits this thing; `from` is where it comes from */
     door(from, t, out) { if (cave) return out.set(.30 * Math.sin(t * .05), -.18 + .12 * Math.sin(t * .07), .05).applyMatrix4(mesh.matrix); if (round) { out.copy(from).sub(mesh.position).normalize().multiplyScalar(radius * size + BODY * .25); return out.add(mesh.position) }
       b.copy(from).applyMatrix4(inverse); const s = b.z < 0 ? -1 : 1, x = half[0] * .42 * Math.sin(t * .11), y = half[1] * .36 * Math.sin(t * .07 + 1); return out.set(x, y, read(s > 0 ? front : back, x, y) + s * BODY * .25 / size).applyMatrix4(mesh.matrix) },

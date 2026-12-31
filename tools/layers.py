@@ -11,7 +11,7 @@ def front(i):
     v,c,f=load(f'repo/models/tmp{i}.glb');lo,hi=v.min(0),v.max(0);p=((v[:,:2]-lo[:2])/(hi-lo)[:2]*(G-1)).round().astype(int);o=np.argsort(v[:,2]);im=np.zeros((G,G,3),'f4');z=np.zeros((G,G),'f4');m=np.zeros((G,G),bool)
     y,x=G-1-p[o,1],p[o,0];im[y,x]=c[o];z[y,x]=((v[o,2]-(lo[2]+hi[2])/2)/(np.abs(v-(lo+hi)/2).max()));m[y,x]=True
     land=binary_closing(m,iterations=3);k=edt(~m,return_distances=False,return_indices=True);im=im[k[0],k[1]];z=z[k[0],k[1]]
-    s=np.where(im<=.0031308,im*12.92,1.055*np.maximum(im,1e-6)**(1/2.4)-.055).clip(0,1);return s.astype('f4'),z,land,(hi-lo)/2/np.abs(v-(lo+hi)/2).max()
+    return im.clip(0,1).astype('f4'),z,land,(hi-lo)/2/np.abs(v-(lo+hi)/2).max()
 fit=lambda a,S=227:np.asarray(Image.fromarray((a*255).round().astype('u1')).resize((S,S),Image.LANCZOS)).astype('f4')/255
 if __name__=='__main__':
     L=['conv1','fire3','fire5','fire9'];D={};E=[];meta=[]

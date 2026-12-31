@@ -17,8 +17,9 @@ def write(name,v,f,uv,images,n=None,**x):
 for i in range(1,16):
     if i==11: continue
     z=dict(np.load(f'ex/land{i}.npz'));F=z['f'].copy();t=np.asarray(Image.open(f'ex/n{i}.jpg')).astype(float)/127.5-1;m=(z['uv'][F].mean(1)*1023).astype(int).clip(0,1023)
+    TC=lambda p:Image.fromarray((np.where((x:=np.asarray(Image.open(p).convert('RGB'))/255.)<=.04045,x/12.92,((x+.055)/1.055)**2.4)*255).round().astype('u1'))   # the true colours of the picture
     a,b,c=(z['v'][F[:,q]] for q in range(3));bad=(np.cross(b-a,c-a)*t[m[:,1],m[:,0]]).sum(1)<0;F[bad]=F[bad][:,::-1];z['f']=F;print(int(bad.sum()),'turned over',end='  ')
-    write(f'land{i}',z['v'],z['f'],z['uv'],dict(colour=jpg(Image.open(f'ex/c{i}.jpg'),1024,80),fine=jpg(Image.open(f'ex/n{i}.jpg'),1024,70)))
+    write(f'land{i}',z['v'],z['f'],z['uv'],dict(colour=jpg(TC(f'ex/c{i}.jpg'),1024,84),fine=jpg(Image.open(f'ex/n{i}.jpg'),1024,70)))
 g=lambda i,k,n:np.fromfile(f'ex/n{i}_{k}.f32','<f4').reshape(-1,n)
 def obj(name,i,tex,size=1024,m=None,r=.55,a=0,**x):
     f=np.fromfile(f'ex/n{i}_I.u32','<u4').reshape(-1,3);write(name,g(i,'POSITION',3),f,g(i,'TEXCOORD_0',2),dict(colour=jpg(Image.open(f'ex/img{tex}'),size,82)),np.nan_to_num(g(i,'NORMAL',3)),metal=m,rough=r,**x)

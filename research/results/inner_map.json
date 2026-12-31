@@ -1,0 +1,8 @@
+{
+ "pieces": 504,
+ "diffusion_time": 3,
+ "neighbours_kept": 0.491,
+ "stress": 0.048,
+ "nearest_five_from_same_picture": 0.921,
+ "by_chance": 0.071
+}

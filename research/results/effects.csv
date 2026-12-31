@@ -1,0 +1,36 @@
+change,run,effect_percent
+compact lake,0,-1.734
+compact lake,1,-2.109
+compact lake,2,1.003
+compact lake,3,-2.012
+compact lake,4,-1.805
+"compact lake, grey",0,10.987
+"compact lake, grey",1,1.069
+"compact lake, grey",2,8.051
+"compact lake, grey",3,10.905
+"compact lake, grey",4,11.068
+"compact lake, elsewhere",0,7.044
+"compact lake, elsewhere",1,22.753
+"compact lake, elsewhere",2,0.429
+"compact lake, elsewhere",3,5.409
+"compact lake, elsewhere",4,4.281
+spread lake,0,8.239
+spread lake,1,7.097
+spread lake,2,10.254
+spread lake,3,8.16
+spread lake,4,8.158
+"spread lake, grey",0,1.577
+"spread lake, grey",1,1.329
+"spread lake, grey",2,2.314
+"spread lake, grey",3,1.542
+"spread lake, grey",4,1.643
+compact lake in its own picture,0,5.826
+compact lake in its own picture,1,1.683
+compact lake in its own picture,2,-0.755
+compact lake in its own picture,3,4.781
+compact lake in its own picture,4,5.095
+spread lake in its own picture,0,21.174
+spread lake in its own picture,1,19.917
+spread lake in its own picture,2,17.801
+spread lake in its own picture,3,21.275
+spread lake in its own picture,4,20.913

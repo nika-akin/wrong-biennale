@@ -2,6 +2,7 @@
    Every space holds a very small one. Whoever goes close enough shrinks with it until it is the whole world. */
 import * as THREE from 'three';
 import { surroundings, between, createSound } from './sound.js';
+import { createStudy } from './study.js';
 import { matter, bending, pouring, doubting } from './matter.js';
 import { WORLDS, POUR, RELIEF_ORDER } from './worlds.js';
 
@@ -39,7 +40,7 @@ export function createSpace({ canvas, context, small = false, load = n => script
       at('joint', new Float32Array(bytes(d.j)), 4); at('share', new Float32Array(bytes(d.w)).map(x => x / 255), 4) }
     const most = small ? (d.j ? 1024 : 512) : 2048, tex = async (url, colour) => { const t = await image(url, most); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; if (colour) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t };
     const [map, fine] = await Promise.all([tex(d.colour, true), d.fine ? tex(d.fine) : null]);
-    const m = new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide, vertexColors: !!d.shade, metalness: floor ? .8 : d.metal, roughness: floor ? .74 : d.rough });
+    const m = new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide, vertexColors: !!d.shade, metalness: floor ? .58 : d.metal, roughness: floor ? .74 : d.rough });
     if (fine) { m.normalMap = fine; m.normalMapType = d.j ? THREE.TangentSpaceNormalMap : THREE.ObjectSpaceNormalMap }
     /* the flat pictures need inner points, or they could not bend */
     if (g.index.count == 6) { const h = d.half, f = new THREE.PlaneGeometry(2 * h[0], 2 * h[1], 90, 90), w = f.attributes.uv; for (let i = 0; i < w.count; i++) w.setY(i, 1 - w.getY(i)); g.copy(f) }
@@ -48,7 +49,7 @@ export function createSpace({ canvas, context, small = false, load = n => script
   })();
 
   /* ---------- the figure ---------- */
-  const A = ASTRONAUT, L = LANDSCAPES, relief = new THREE.DataTexture(bytes(L.relief), L.map, L.map * L.count, THREE.RedFormat);
+  const A = ASTRONAUT, L = LANDSCAPES, tiles = L.map * L.map, reliefs = new Uint8Array(tiles * (L.count + 1)), relief = new THREE.DataTexture(reliefs, L.map, L.map * (L.count + 1), THREE.RedFormat); reliefs.set(bytes(L.relief)); reliefs.fill(128, tiles * L.count);
   if (!renderer.capabilities.isWebGL2) relief.format = THREE.LuminanceFormat;
   relief.magFilter = relief.minFilter = THREE.LinearFilter; relief.unpackAlignment = 1; relief.needsUpdate = true;
   const ONE = 2.3 / 100, stand = new THREE.Matrix4().makeRotationY(Math.atan2(54.8, 69.6)).scale(V3([ONE, ONE, ONE])).multiply(new THREE.Matrix4().makeTranslation(-299.6, 32, -24));
@@ -82,10 +83,13 @@ vec3 objectTangent=vec3(tangent.xyz);
     const w = WORLDS[i], group = new THREE.Group(), lands = [], solids = []; group.matrixAutoUpdate = false; scene.add(group); group.visible = false;
     const sea = new THREE.Mesh(seaShape, seaMaterial); sea.position.y = w.sea; group.add(sea);
     const cloud = new THREE.Points(clouds[i % 3], new THREE.PointsMaterial({ size: small ? 1.4 : 1.2, sizeAttenuation: false, transparent: true, opacity: .3, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); cloud.position.set(...w.inner); cloud.scale.setScalar(WIDE * TINY); group.add(cloud);
-    const own = { bones: { value: new Float32Array(252) }, toLand: { value: new THREE.Matrix4() }, relief: { value: relief }, tile: { value: 0 }, tiles: { value: L.count }, mold: { value: 0 }, beat: { value: 0 }, unit: { value: ONE } };
+    const own = { bones: { value: new Float32Array(252) }, toLand: { value: new THREE.Matrix4() }, relief: { value: relief }, tile: { value: 0 }, tiles: { value: L.count + 1 }, mold: { value: 0 }, beat: { value: 0 }, unit: { value: ONE } };
     const space = { w, group, cloud, own, lands, solids, body: null, at: V3(), goal: V3(), drift: V3(), fresh: true, ready: null };
     space.walls = () => space.hard ??= (() => { const o = [], v = V3(); for (const q of space.solids) { const P = q.mesh.geometry.attributes.position.array, n = P.length / 3, step = Math.max(1, Math.floor(n / (q.name == 'cave' ? 5000 : 500))); for (let i = 0; i < n; i += step) { v.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).applyMatrix4(q.mesh.matrix); o.push(v.x, v.y, v.z) } } return new Float32Array(o) })();
-    space.ready = Promise.all([...w.things.map(async ([name, at, turn, size]) => { if (!window.SEEN) await (sights ??= load('seen')); const t = await thing(name), mesh = new THREE.Mesh(t.g); mesh.position.set(...at); mesh.rotation.set(...turn); mesh.scale.setScalar(size); mesh.updateMatrix(); mesh.matrixAutoUpdate = false; const solid = matter(mesh, name, t.half); const seen = window.SEEN[name]; if (seen) { solid.doubt = doubting(mesh, t.half, seen, small, !renderer.capabilities.isWebGL2); group.add(solid.doubt.points) } mesh.material = bending(t.m, solid.u, solid.doubt?.sight);
+    const study = async () => { if (!w.study) return; if (!window.STUDY) await load('study'); const S = space.study = await createStudy({ picture: image, small }); group.add(S.group); solids.push(...S.solids);
+      lands.push({ k: L.count, mesh: S.ground, at: S.ground.position.clone(), size: S.size, inverse: S.ground.matrix.clone().invert(), half: S.half });
+      S.attach((f, up) => { const D = relief.image.data, o = L.map * L.map * L.count; for (let i = 0; i < f.length; i++) D[o + i] = clamp(128 + f[i] * up * 7, 0, 255); relief.needsUpdate = true }) };
+    space.ready = Promise.all([study(), ...w.things.map(async ([name, at, turn, size]) => { if (!window.SEEN) await (sights ??= load('seen')); const t = await thing(name), mesh = new THREE.Mesh(t.g); mesh.position.set(...at); mesh.rotation.set(...turn); mesh.scale.setScalar(size); mesh.updateMatrix(); mesh.matrixAutoUpdate = false; const solid = matter(mesh, name, t.half); const seen = window.SEEN[name]; if (seen) { solid.doubt = doubting(mesh, t.half, seen, small, !renderer.capabilities.isWebGL2); group.add(solid.doubt.points) } mesh.material = bending(t.m, solid.u, solid.doubt?.sight);
         if (t.graph) { solid.graph = t.graph; const G = t.graph, a = new Float32Array(G.lines.length * 3); G.lines.forEach((n, i) => a.set(G.at.slice(n * 3, n * 3 + 3), i * 3)); const web = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(a, 3)), new THREE.LineBasicMaterial({ color: 0x9a9a94, transparent: true, opacity: .38 })); web.position.copy(mesh.position); web.rotation.copy(mesh.rotation); web.scale.copy(mesh.scale); group.add(web) }
         solids.push(solid); group.add(mesh);
         if (POUR[name]) { mesh.visible = false; solid.water = pouring(t.g, t.m.map, solid.u, { ...POUR[name], floor: (-3 - at[1]) / size, small }); solid.water.position.copy(mesh.position); solid.water.rotation.copy(mesh.rotation); solid.water.scale.copy(mesh.scale); group.add(solid.water) }
@@ -99,14 +103,15 @@ vec3 objectTangent=vec3(tangent.xyz);
     const [a, b, c] = space.w.path, own_t = t - (space.lag = (space.lag || 0) + (space.held ? dt : 0)), s = own_t * .055 + seed;   /* its own time stands still while it is held */
     const goal = space.goal.set(a[0] + b[0] * Math.sin(s * 1.3), a[1] + b[1] * Math.sin(s * 2.1 + 1), a[2] + b[2] * Math.cos(s * 1.3 + c));
     /* in the inner map it is a walker: from piece to piece, as likely as the network finds them alike */
-    const net = space.solids.find(o => o.graph); if (net) { const G = net.graph, w = space.walker ??= { i: 225, j: 225, since: own_t }; if (own_t - w.since > 3.4 || own_t < w.since) { w.since = own_t; w.i = w.j; let q = Math.random(), k = 0; while (k < 5 && (q -= G.chance[w.i * 6 + k]) > 0) k++; w.j = G.next[w.i * 6 + k] }
-      const J = w.j * 3; goal.set(G.at[J] + G.up[J] * .17, G.at[J + 1] + G.up[J + 1] * .17 + .03, G.at[J + 2] + G.up[J + 2] * .17).applyMatrix4(net.mesh.matrix) }
+    const net = space.solids.find(o => o.graph); if (net) { const G = net.graph, w = space.walker ??= { i: 303, j: 303, since: own_t }; if (own_t - w.since > 3.4 || own_t < w.since) { w.since = own_t; w.i = w.j; let q = Math.random(), k = 0; while (k < 5 && (q -= G.chance[w.i * 6 + k]) > 0) k++; w.j = G.next[w.i * 6 + k] }
+      const J = w.j * 3; goal.set(G.at[J] + G.up[J] * -.17, G.at[J + 1] + G.up[J + 1] * -.17 + .03, G.at[J + 2] + G.up[J + 2] * -.17).applyMatrix4(net.mesh.matrix) }
     /* now and then its way bends towards something, brushes it, and bends away again */
     const guests = space.guests ??= space.w.visit.map(n => space.solids.find(o => o.name == n)).filter(Boolean), n = (own_t + seed * 5) / VISIT, f = n - Math.floor(n);
     if (guests.length) goal.lerp(guests[Math.floor(n) % guests.length].door(tmp2.set(...a), own_t, near), Math.pow(.5 - .5 * Math.cos(f * Math.PI * 2), 1.6));
     /* it keeps clear of the small space, where it would be a giant */
     near.copy(goal).sub(tmp2.set(...space.w.inner)); const gap = near.length(); if (gap < 3.4) goal.addScaledVector(near.divideScalar(gap || 1), (3.4 - gap) * .9);
     if (space.fresh) { space.at.copy(goal); space.fresh = false }
+    if (space.study) { const S = space.study, g = S.ground.position, close = p => Math.hypot(Math.max(0, Math.abs(p.x - g.x) - 5), p.y - g.y, Math.max(0, Math.abs(p.z - g.z) - 5)); S.step(t, dt, space === built[me.world] && close(me.at) < 4.35 && me.at.distanceTo(tmp2.set(...space.w.start)) > .7, scene.fog.density, renderer.domElement.height) }
     away.set(0, 0, 0);
     if (space.held) { near.copy(space.held.goal).sub(space.at).divideScalar(Math.max(dt, .008)); space.drift.lerp(near, .25).clampLength(0, 1.6); space.at.lerp(space.held.goal, 1 - Math.exp(-dt * 14)); for (const o of space.solids) o.feel(space.at, dt, away, space.drift.length()) }
     else { /* drawn softly, like something heavy in water; the hand's last movement carries on */
@@ -159,14 +164,17 @@ vec3 objectTangent=vec3(tangent.xyz);
     me, camera, scene, renderer, built,
     ready: () => build(0).ready.then(() => { gather() }),
     /* x and y from -1 to 1 */
+    /* what can be held here: the figure, or the lake */
+    holds(x, y) { if (api.onFigure(x, y)) return 'figure'; const s = built[me.world]?.study; eye(x, y); return s?.over(ray) ? 'lake' : null },
     onFigure(x, y) { const s = built[me.world], r = eye(x, y); return !!s?.body && r.distanceToPoint(s.at) < .75 && r.direction.dot(tmp.copy(s.at).sub(r.origin)) > 0 },
-    grab(x, y) { const s = built[me.world], r = eye(x, y); s.held = { d: s.at.distanceTo(r.origin), from: r.at(s.at.distanceTo(r.origin), V3()), start: s.at.clone(), goal: s.at.clone() } },
-    drag(x, y) { const s = built[me.world], r = eye(x, y); if (s?.held) { s.held.goal.copy(s.held.start).add(r.at(s.held.d, tmp).sub(s.held.from)).clampLength(0, WIDE) } },
-    release() { for (const k in built) built[k].held = null },
+    grab(x, y, what = 'figure') { const s = built[me.world], r = eye(x, y); if (what == 'lake') return s.study.grab(ray); s.held = { d: s.at.distanceTo(r.origin), from: r.at(s.at.distanceTo(r.origin), V3()), start: s.at.clone(), goal: s.at.clone() } },
+    drag(x, y) { const s = built[me.world], r = eye(x, y); s?.study?.drag(ray); if (s?.held) { s.held.goal.copy(s.held.start).add(r.at(s.held.d, tmp).sub(s.held.from)).clampLength(0, WIDE) } },
+    release() { for (const k in built) { built[k].held = null; built[k].study?.release() } },
     look(dx, dy) { me.wantYaw += dx; me.wantPitch = clamp(me.wantPitch + dy, -1.4, 1.4); if (me.go) me.go.turn = null },
     /* go to what was touched; the small space is easy to hit */
     touch(x, y) { const r = eye(x, y), c = inner(me.world), toC = r.distanceToPoint(c), s = built[me.world];
       if (toC < Math.max(1.3 * WIDE * TINY, c.distanceTo(r.origin) * .05) && r.direction.dot(tmp.copy(c).sub(r.origin)) > 0) return api.enter();
+      const plate = s?.study ? s.study.plate(ray) : -1; if (plate >= 0) { s.study.show(plate); hear(s, 'land9', s.study.group.children[1 + plate].position, .4, 1.2); return }
       const hit = s && ray.intersectObjects(s.lands.map(l => l.mesh).concat(s.group.children.filter(m => m.isMesh && m.geometry !== seaShape && m !== s.body)), false)[0];
       const d = hit ? Math.max(0, hit.distance - 2.2) : 5; me.go = { at: r.at(Math.min(d, 14), V3()).clampLength(0, WIDE * .92) } },
     enter() { const w = WORLDS[next(me.world)]; me.go = { at: V3(w.start).multiplyScalar(TINY).add(inner(me.world)), turn: w.yaw } },

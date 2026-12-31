@@ -24,7 +24,7 @@
       const pixel = Math.min(1.5, devicePixelRatio || 1) * (quality < .6 ? .75 : 1), w = Math.round(canvas.clientWidth * pixel), h = Math.round(canvas.clientHeight * pixel);
       if (w && h) { if (canvas.width != w || canvas.height != h) { canvas.width = w; canvas.height = h } draw({ time: clock, frame: Math.floor(now / 83), width: w, height: h, pixel, sound: Math.min(1, level), turn, quality, fade, dive }) }
     }
-    if (space && inside) { if (playing) walk += dt; fit(); space.step({ time: walk, dt, sound: Math.min(1, level), keys }); space.draw() }
+    if (space && inside) { if (playing) walk += dt; fit(); space.step({ time: walk, dt, sound: Math.min(1, level), keys }); $('place').hidden = space.me.world != 0; space.draw() }
   };
   let size = ''; const fit = () => { const r = Math.min(touch ? 1.5 : 2, devicePixelRatio || 1) * Math.max(.6, quality), s = [innerWidth, innerHeight, r].join(); if (s != size) { size = s; space.size(innerWidth, innerHeight, r) } };
 
@@ -39,12 +39,12 @@
       await space.ready(); dip = 1; fit(); space.step({ time: walk = 20, dt: 0, keys }); space.draw(); await later(.9);
       inside = true; if (on) { fadeMusic(0); listenInside().catch(console.error) } open.classList.add('open'); canvas.style.pointerEvents = 'none'; open.style.zIndex = 1; document.body.classList.add('inside'); b.hidden = true;
       $('out').hidden = $('leave').hidden = false; await later(2); if (inside) filmOn = false;
-      hint([touch ? 'Drag to look. Tap to go there.' : 'Drag to look. Click to go there.', 'You can take the figure by the hand.', 'From far, you see what a network sees. Come close.', 'The small cloud is another space.'])
+      hint([touch ? 'Drag to look. Tap to go there.' : 'Drag to look. Click to go there.', 'Take the lake and put it somewhere else.', 'Touch a picture to lay it on the ground.', 'The small cloud is another space.'])
     } catch (e) { console.error(e); open.hidden = true; dip = 0; b.disabled = false; b.textContent = 'Try again' }
   });
   $('leave').addEventListener('click', () => { inside = false; filmOn = true; dip = 0; open.classList.remove('open'); canvas.style.pointerEvents = ''; document.body.classList.remove('inside'); setTimeout(() => { if (!inside) open.style.zIndex = '' }, 1800);
     space?.quiet(); if (on) { music.volume = 0; music.play().then(() => fadeMusic(.7)).catch(() => {}) }
-    $('out').hidden = $('leave').hidden = true; $('enter').hidden = $('enter').disabled = false; $('enter').textContent = 'Enter'; line.textContent = first; line.classList.remove('gone') });
+    $('out').hidden = $('leave').hidden = $('place').hidden = true; $('enter').hidden = $('enter').disabled = false; $('enter').textContent = 'Enter'; line.textContent = first; line.classList.remove('gone') });
   $('out').addEventListener('click', () => space.out());
 
   /* ---------- hands at the entrance: look around, the view slowly comes back by itself ---------- */
@@ -55,8 +55,8 @@
   /* ---------- hands in the space ---------- */
   const fingers = new Map(), at = e => [e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2]; let hold = null, gap = 0;
   open.addEventListener('pointerdown', e => { if (!inside) return; open.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size > 1) { hold = null; space.release(); gap = 0; return }
-    const figure = space.onFigure(...at(e)); if (figure) space.grab(...at(e)); hold = { figure, path: 0, since: performance.now() } });
-  open.addEventListener('pointermove', e => { if (!inside) return; const f = fingers.get(e.pointerId); if (!f) { if (!touch) open.style.cursor = space.onFigure(...at(e)) ? 'grab' : 'crosshair'; return }
+    const figure = space.holds(...at(e)); if (figure) space.grab(...at(e), figure); hold = { figure, path: 0, since: performance.now() } });
+  open.addEventListener('pointermove', e => { if (!inside) return; const f = fingers.get(e.pointerId); if (!f) { if (!touch) open.style.cursor = space.holds(...at(e)) ? 'grab' : 'crosshair'; return }
     const dx = e.clientX - f[0], dy = e.clientY - f[1]; f[0] = e.clientX; f[1] = e.clientY;
     if (fingers.size > 1) { const [a, b] = [...fingers.values()], g = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) space.push((g - gap) * .07); gap = g; return }
     if (!hold) return; hold.path += Math.hypot(dx, dy); if (hold.figure) space.drag(...at(e)); else if (hold.path > 6) space.look(dx / innerHeight * 1.7, dy / innerHeight * 1.7) });
@@ -94,7 +94,7 @@
       if (typeof LANDSCAPES == 'undefined') await Promise.all([load('data/landscapes.js'), load('data/astronaut.js')]);
       begin(); say(''); requestAnimationFrame(frame);
       /* quietly fetch the first space while the film runs */
-      await later(3); for (const f of ['js/space.js', 'data/space/seen.js', ...['astronaut', 'land9', 'land8', 'land13', 'land6', 'land7', 'roots'].map(n => `data/space/${n}.js`)]) { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = f; document.head.append(l) }
+      await later(3); for (const f of ['js/space.js', 'data/space/seen.js', ...['astronaut', 'study'].map(n => `data/space/${n}.js`)]) { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = f; document.head.append(l) }
     } catch (e) { document.body.style.background = '#060606 url(preview.jpg) center/cover'; say('This device cannot show the moving piece. Here is a still.'); $('enter').hidden = true; console.error(e) }
   })()
 }

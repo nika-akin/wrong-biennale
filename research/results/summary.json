@@ -1,0 +1,85 @@
+{
+ "agreement_same_picture": {
+  "tmp8": [
+   0.943,
+   0.955,
+   1.0,
+   0.999
+  ],
+  "tmp9": [
+   0.992,
+   0.991,
+   1.0,
+   1.0
+  ],
+  "tmp6": [
+   0.949,
+   0.925,
+   0.999,
+   0.999
+  ],
+  "tmp7": [
+   0.931,
+   0.898,
+   0.999,
+   0.999
+  ],
+  "tmp13": [
+   0.912,
+   0.91,
+   0.998,
+   0.998
+  ]
+ },
+ "mean_same_picture": 0.97,
+ "mean_between_dates": 0.214,
+ "range_between_dates": [
+  -0.093,
+  0.842
+ ],
+ "agreement_when_turned_90_180_270": {
+  "tmp8": [
+   0.834,
+   0.652,
+   0.915
+  ],
+  "tmp9": [
+   0.956,
+   0.94,
+   0.95
+  ],
+  "tmp6": [
+   0.28,
+   0.444,
+   0.43
+  ],
+  "tmp7": [
+   0.214,
+   0.599,
+   0.073
+  ],
+  "tmp13": [
+   0.508,
+   -0.023,
+   0.284
+  ]
+ },
+ "typical_relief_sd_percent": 2.423,
+ "positions": {
+  "hills": 24,
+  "hollows": 6,
+  "mean": 12.66,
+  "lowest": -5.81,
+  "highest": 48.39,
+  "repeat_r": 0.846,
+  "same_sign_in_both_runs": 22,
+  "correlation_with": {
+   "centre_from_top": 0.43,
+   "centre_from_left": 0.21,
+   "ground_brightness_around": 0.45,
+   "ground_texture_around": -0.26,
+   "guessed_height_there_before": 0.27,
+   "guessed_roughness_there_before": 0.45
+  }
+ }
+}

@@ -2,3 +2,6 @@ desktop.ini
 .DS_Store
 node_modules/
 models/
+research/external/
+__pycache__/
+research/data/depth/

@@ -1,0 +1,27 @@
+{
+ "y0": 150,
+ "x0": 180,
+ "size": 600,
+ "alignment": {
+  "tmp9": {
+   "matches": 325,
+   "agreeing": 282,
+   "error_px": 0.5
+  },
+  "tmp6": {
+   "matches": 337,
+   "agreeing": 281,
+   "error_px": 0.48
+  },
+  "tmp7": {
+   "matches": 277,
+   "agreeing": 161,
+   "error_px": 0.41
+  },
+  "tmp13": {
+   "matches": 257,
+   "agreeing": 175,
+   "error_px": 0.45
+  }
+ }
+}

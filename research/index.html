@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>What does a machine take for a mountain?</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="One place, five satellite pictures, and a model that guesses its height. A small counterfactual study by Veronika Batzdorfer.">
+<style>
+@font-face { font-family: Host; src: url(../fonts/host-grotesk.woff2) format("woff2"); font-display: swap }
+:root { color-scheme: only light }
+* { box-sizing: border-box }
+body { margin: 0; background: #fff; color: #111; font: 400 17px/1.55 Host, "Helvetica Neue", Arial, sans-serif; letter-spacing: -.004em }
+.page { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 0 48px; max-width: 1180px; margin: 0 auto; padding: 56px 32px 120px }
+nav { position: sticky; top: 56px; align-self: start; font-size: 15px; display: grid; gap: 7px } nav a { color: #6b6a66; text-decoration: none } nav a:hover, nav a:focus-visible { color: #111; text-decoration: underline; text-underline-offset: .3em } nav a.home { color: #111; margin-bottom: 20px }
+h1 { font-weight: 400; font-size: clamp(30px, 3.6vw, 46px); line-height: 1.12; letter-spacing: -.026em; margin: 0 0 14px; max-width: 15em; text-wrap: balance }
+h2 { font-weight: 400; font-size: 23px; line-height: 1.3; letter-spacing: -.014em; margin: 72px 0 12px; scroll-margin-top: 40px }
+p, ul { max-width: 40em; margin: 0 0 14px } ul { padding-left: 1.1em } li { margin-bottom: 6px } .by, figcaption, .small, .ref { color: #6b6a66 } .lead { font-size: 21px; line-height: 1.45; margin-top: 34px; max-width: 32em }
+figure { margin: 36px 0 34px } figure img { display: block; width: 100%; height: auto } figcaption { font-size: 15px; line-height: 1.5; max-width: 44em; margin-top: 12px } .half img { max-width: 470px }
+a { color: inherit; text-underline-offset: .25em; text-decoration-thickness: 1px } a:focus-visible { outline: 2px solid #111; outline-offset: 4px }
+table { border-collapse: collapse; font-size: 16px; margin: 20px 0 24px } td, th { text-align: left; font-weight: 400; padding: 8px 28px 8px 0; border-bottom: 1px solid #cfcec9 } th { color: #6b6a66 } td:nth-child(2) { font-variant-numeric: tabular-nums }
+.ref { font-size: 15px } .wide { overflow-x: auto } code { font-size: .9em }
+@media (max-width: 820px) { .page { display: block; padding: 28px 20px 80px } nav { position: static; display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 36px } nav a.home { margin: 0; width: 100% } h2 { margin-top: 54px } figure.scroll { overflow-x: auto } figure.scroll img { min-width: 760px } }
+</style>
+</head>
+<body>
+<div class="page">
+<nav aria-label="Sections"><a class="home" href="../">Pas Normales Landscapes</a><a href="#question">Question</a><a href="#place">The place</a><a href="#method">Counterfactuals</a><a href="#results">Results</a><a href="#meaning">Interpretation</a><a href="#limits">Limits</a><a href="#code">Code and data</a></nav>
+<main>
+<h1>What does a machine take for a mountain?</h1>
+<p class="by">Veronika Batzdorfer. A small study inside the artwork Pas Normales Landscapes, December 2026.</p>
+<p class="lead">Seen from straight above, a satellite picture hardly shows height. Asked for it, a depth model answers anyway. We changed only the water in one picture, and mountains came and went.</p>
+
+<h2 id="question">Question</h2>
+<p>The landscapes in the artwork are real satellite pictures. Their mountains are not. A model for estimating distance, ZoeDepth, guessed a height for every point.</p>
+<p>So where do these mountains come from? Does the model read the land, or does it react to what happens to lie on it: water, light, clouds?</p>
+
+<h2 id="place">The place</h2>
+<p>Five of the pictures show the same dry basin at five times. A lake is full, spreads out, dries up, or lies under clouds. It is probably Hamun-e Jaz Murian in southeast Iran. <span class="small">The name and the dates still have to be confirmed.</span></p>
+<figure class="scroll"><img src="figures/fig1_the_place.png" alt="Five satellite pictures of one basin: with a compact dark blue lake, with a turquoise lake that spreads in many arms, dry, under a veil of clouds, and with thick clouds."><figcaption><b>Figure 1.</b> One ground, five times, in the original colours. The pictures were laid over each other by matching small patches of ground. The remaining error is half a pixel.</figcaption></figure>
+<p>This makes the place a natural test. Between the pictures, the ground can hardly have changed much. If the model read the land, its five answers should look alike.</p>
+
+<h2 id="method">Why counterfactuals</h2>
+<p>Comparing the dates is not enough. When the lake is full, the plants, the light and the clouds are different too. If the guessed height changes, we cannot say what changed it.</p>
+<p>So we ask a “what if”: what would the model have guessed on the same day, over the same ground, had only the lake been different? In the language of causal inference this is an intervention, written do(water). It cuts the arrows that normally lead to the water and leaves everything else as it was (Pearl, 2009).</p>
+<figure class="scroll"><img src="figures/fig2_why_counterfactual.png" alt="Two causal diagrams. Left: season and true land lead to water; season leads to light and clouds; land, water and light lead to the picture; the picture leads to the guessed height. Right: the arrows into water are gone, and water is set by hand."><figcaption><b>Figure 2.</b> Left, what happens in the world. Right, what we do. Only the path from the water through the picture to the guess can carry a change.</figcaption></figure>
+<p>In practice, we take the dry picture and lay the lake of another date on it, at its exact place, matched to the light. Every other pixel stays the same. Three controls belong to it:</p>
+<ul><li>the same lake without its colour,</li><li>the same lake in another place,</li><li>the reverse: taking the lake out of its own picture.</li></ul>
+<p>Every change was made five times, with a slightly moved or slightly brighter picture. The measure was fixed before the results were seen: how much higher or lower the lake area lies than a ring around it, compared with the same ground without the lake. It is given in per cent of the model’s distance to the ground.</p>
+
+<h2 id="results">Results</h2>
+<p>First, the procedure is the right one. Running the same model on the recovered pictures gives back the five original landscapes almost exactly (r = 0.995 to 1.000).</p>
+<figure class="scroll"><img src="figures/fig3_do_water.png" alt="Upper row: the dry ground, then with a compact lake, the same lake elsewhere, a spread lake, and a grey spread lake. Lower row: the guessed heights. The compact lake is partly a dark hollow at its own place and a bright hill elsewhere. The spread lake is a bright hill; in grey it nearly disappears."><figcaption><b>Figure 3.</b> Above, the picture given to the model. Below, the height it guessed: bright is high, dark is low. The overall tilt was removed.</figcaption></figure>
+<p><b>A lake can raise a mountain.</b> The spread lake lifts the ground beneath it by 8.4 %, in all five runs. In the picture it comes from, taking it out makes a difference of 20 %. For comparison, the guessed relief elsewhere varies by about 2.4 %.</p>
+<p><b>Colour matters, but not in a simple way.</b> Without its blue, the spread lake raises only 1.7 %. The compact lake does the opposite: it rises more in grey (8.4 %) than in blue.</p>
+<figure class="scroll"><img src="figures/fig4_effects.png" alt="Dot plot of seven changes with five runs each. The values are in the file effects.csv."><figcaption><b>Figure 4.</b> Effect of each change. Open circles are single runs, filled circles their mean. The grey band shows how much the guessed relief varies elsewhere. <a href="results/effects.csv">Values</a></figcaption></figure>
+<p><b>Place matters.</b> At its own place, the compact lake is a shallow hollow in four of five runs. We then laid it in 30 other places. In 24 of them it became a hill, in 6 a hollow, on average a hill of 12.7 %.</p>
+<figure class="scroll"><img src="figures/fig6_places.png" alt="Left: the compact lake laid in 30 places, mostly filled circles for hills, a few open ones for hollows. Right: the effect against the brightness of the surrounding ground, with wide scatter."><figcaption><b>Figure 5.</b> Left, the centre of the lake in each of the 30 places. Filled means hill, open means hollow, size means strength. Right, the closest relation we found, with the brightness of the ground around it. It explains little. <a href="results/positions.csv">Values</a></figcaption></figure>
+<p>We compared six properties of the ground with this effect, after seeing the data. None explains it well; the best reaches r = 0.45. Why the lake is a hill here and a hollow there remains open.</p>
+<p><b>The model agrees with itself, not with the land.</b> If one picture is moved or brightened a little, the guessed relief stays nearly the same (r = 0.97). Between the dates it does not (0.21 on average). The dry picture has nothing in common with the others.</p>
+<figure class="half"><img src="figures/fig5_agreement.png" alt="Matrix of agreement between the guessed reliefs of the five dates. On the diagonal 0.95 to 1.00; between compact and spread lake 0.84; between the dry picture and all others about zero."><figcaption><b>Figure 6.</b> Agreement of the guessed relief between dates (correlation). On the diagonal: the same picture after a tiny change. <a href="results/agreement_between_dates.csv">Values</a></figcaption></figure>
+<p>It also matters which way is up. When a picture is turned and the answer turned back, the agreement falls in most cases, down to zero in one. From above there is no up or down. The model seems to assume one.</p>
+
+<h2 id="meaning">Interpretation</h2>
+<p>The model never says that it does not know. It gives a clear, stable and detailed relief. The stability is easily mistaken for knowledge, but it only shows that the model repeats itself. What it repeats depends strongly on the water, its colour and its place.</p>
+<p>This is how the study belongs to the artwork. In predictive coding, perception is a guess that is corrected by evidence (Friston, 2010). Here, the evidence for height is almost missing, and what remains is expectation. That is a comparison, not a claim that the model works like a brain.</p>
+<p>It is also a small warning. Guessed heights from single pictures look like measurements. Nothing in the picture of the result tells you that a mountain is a lake.</p>
+
+<h2 id="limits">Limits</h2>
+<ul>
+<li>One place and one model. The five runs of each change are not independent samples, so no significance is given.</li>
+<li>This version of ZoeDepth was trained on everyday scenes and refined on indoor rooms, not on satellite pictures. That it fails here is expected. The question is how.</li>
+<li>The guesses were not compared with true heights. The study shows what the guess depends on, not how wrong it is.</li>
+<li>A lake laid on another day’s ground is an artificial picture, and in 30 places an unnatural one.</li>
+<li>The effects describe the model, not the landscape.</li>
+</ul>
+
+<h2 id="code">Code and data</h2>
+<p>All pictures, results and scripts are in the <a href="https://github.com/nika-akin/wrong-biennale/tree/main/research">research folder</a>, numbered in the order they run. The folder also holds the calculations for the network that is part of the artwork: <a href="figures/what_the_network_sees.png">what each layer sees</a> and its <a href="figures/inner_map.png">inner map</a>.</p>
+<p class="small">Satellite pictures: Earth Explorer, courtesy of the U.S. Geological Survey. The code, the analysis and a first draft of this text were made with the help of Claude (Anthropic).</p>
+<p class="ref">Bhat, S. F., Birkl, R., Wofk, D., Wonka, P., &amp; Müller, M. (2023). ZoeDepth: Zero-shot transfer by combining relative and metric depth. arXiv:2302.12288.<br>Friston, K. (2010). The free-energy principle: a unified brain theory? Nature Reviews Neuroscience, 11, 127–138.<br>Pearl, J. (2009). Causality (2nd ed.). Cambridge University Press.</p>
+</main>
+</div>
+</body>
+</html>
