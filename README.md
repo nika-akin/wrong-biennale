@@ -8,7 +8,7 @@ Nothing here is settled until someone comes close.
 
 ## Concept
 
-These places exist. Their mountains do not. Satellite images from 1970 to 2025 (Earth Explorer) were handed to a machine learning model, which guessed a height for every point. It had only the picture to go by.
+These places exist. Their mountains do not. Satellite images from 1970 to 2025 (Earth Explorer) were handed to a machine learning model, which guessed a height for every point from the picture alone. The result looks like land.
 
 The brain works in a similar way. According to predictive coding (Friston, 2010), it does not simply receive the world. It generates predictions from incomplete input, compares and corrects.
 
@@ -34,7 +34,6 @@ The entrance is a black and white film. **Enter** leads through it into the open
 - Touch one of the five pictures to lay it on the ground.
 
 **Spaces lie inside spaces.** Every small cloud holds another one. Go close and it grows until it is the whole world, while the old one becomes a dark horizon. There are five, and the last holds the first, so there is no outermost space.
-
 ![all movements](close.jpg)
 
 - Drag to look, click or tap to go there. Arrow keys or W A S D, wheel or two fingers also work. Space rises, Q sinks.
@@ -46,7 +45,7 @@ The entrance is a black and white film. **Enter** leads through it into the open
 
 ## The network
 
-In the deeper spaces, a second trained network (SqueezeNet 1.1, ImageNet) looks at the landscapes.
+In the deeper spaces, a second trained network (SqueezeNet 1.1, ImageNet) looks at every landscape.
 
 | Space | Layer | What it keeps |
 |---|---|---|
