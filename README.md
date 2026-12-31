@@ -2,9 +2,6 @@
 
 [Enter the piece](https://nika-akin.github.io/wrong-biennale/)
 
-![A soft figure of light in front of a landscape with guessed heights](pred.jpg)
-
-Nothing here is settled until someone comes close.
 
 ## Concept
 
@@ -22,11 +19,8 @@ In the piece, a landscape stays a cloud of possible positions, shaped like the o
 
 [Read the study](https://nika-akin.github.io/wrong-biennale/research/), or see the [code and data](research/).
 
-## In the piece
 
-The entrance is a black and white film. **Enter** leads through it into the open space, where the landscapes and the figure have their own colours and materials.
-
-**The first space is the object of study:** one dry basin, five satellite pictures of it, and a lake. From far, the ground is what it is, a flat picture. The heights guessed on the five days float above it as points. Come close and it rises.
+**The first space is the object of study:** one dry basin, five satellite pictures of it, and a lake. From far, the ground is what it is, a flat picture. The heights guessed on the five days float above it as points. 
 
 ![The lake was moved, and a mountain grew](study.jpg)
 
